@@ -57,3 +57,12 @@ def test_quiet_lists_boards_without_new_jobs(monkeypatch):
     assert db.quiet() == ["Acme: last new job 2026-10-01", "Blank: last new job never"]
     assert calls[0][0].endswith("/company_activity")
     assert "last_new.is.null" in calls[0][1]["or"]
+
+
+def test_last_id_before_walks_back_by_id(monkeypatch):
+    calls = []
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "k")
+    monkeypatch.setattr(db, "http", lambda m, url, **kw: calls.append(kw["params"]) or Resp([{"id": 41}]))
+    assert db.last_id_before("2026-11-28T20:00:00") == 41
+    assert calls[0]["order"] == "id.desc" and calls[0]["first_seen_at"] == "lt.2026-11-28T20:00:00"

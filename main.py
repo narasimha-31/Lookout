@@ -264,8 +264,10 @@ def learn():
 def heartbeat():
     since = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
     companies = len(db.companies())
-    seen = db.count("seen_jobs", first_seen_at=f"gte.{since}")
-    emailed = db.count("seen_jobs", first_seen_at=f"gte.{since}", emailed="eq.true")
+    # counting by date scans the whole table and times out, ids are indexed
+    after = f"gt.{db.last_id_before(since)}"
+    seen = db.count("seen_jobs", id=after)
+    emailed = db.count("seen_jobs", id=after, emailed="eq.true")
     bad = db.failing()
     try:
         fit_line = learn()

@@ -140,6 +140,13 @@ def pause(company_id, note):
          json={"active": False, "note": note})
 
 
+def last_id_before(when):
+    # first_seen_at has no index, walking back from the newest id stops after a day of rows
+    rows = http("GET", _url("seen_jobs"), headers=_headers(), params={
+        "select": "id", "first_seen_at": f"lt.{when}", "order": "id.desc", "limit": "1"}).json()
+    return rows[0]["id"] if rows else 0
+
+
 def count(table, **params):
     r = http("GET", _url(table), headers=_headers("count=exact"), params={"select": "*", "limit": "1", **params})
     return int(r.headers.get("Content-Range", "*/0").split("/")[-1])

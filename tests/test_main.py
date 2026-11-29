@@ -335,6 +335,7 @@ def test_learn_saves_lessons_and_reports_agreement(monkeypatch):
 def test_heartbeat_survives_learn_failure(world, monkeypatch):
     monkeypatch.setattr(main.db, "companies", lambda: [])
     monkeypatch.setattr(main.db, "count", lambda *a, **k: 0)
+    monkeypatch.setattr(main.db, "last_id_before", lambda when: 0)
     monkeypatch.setattr(main.db, "failing", lambda: [])
     monkeypatch.setattr(main.db, "prune", lambda keep: 0)
     bodies = []
