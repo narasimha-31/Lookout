@@ -93,6 +93,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
                   else bool(text) and not flt.skills_ok(text))
         # the posting page can name a place the job list left out
         if (unsure or flt.software_required(text) or flt.dealbreakers(text, f) or flt.student_only(job.title, text)
+                or flt.not_cs(text, job.title)
                 or flt.google_senior(job.company or company["name"], job.title)
                 # with no location listed the title can name the place, "Frankfurt, Germany Working Student"
                 or not flt.location_ok(job.location, f)

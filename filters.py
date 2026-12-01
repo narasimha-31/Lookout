@@ -303,6 +303,38 @@ def _required_lines(text):
     return keep
 
 
+# a stem opt job has to use the cs degree, so finance-only or other non-cs degrees and finance work are out
+DEGREE_FIELD = re.compile(r"(bachelor'?s?|masters?'s?|master's|degree|\bB\.?[AS]\.?\b|\bM\.?S\.?\b|\bMBA\b)[^;]{0,30}?\b(?:in|of)\s+(.{0,160})", re.I)
+NON_CS = re.compile(r"financ|accounting|business|economics|commerce|marketing|supply chain|logistics|operations management|human resources"
+                    r"|health|nursing|communications|real estate|taxation|law\b|liberal arts|hospitality|fine arts|industrial relations", re.I)
+# "or related field" leans on the list before it, so only a cs-side field in the list saves it
+CS_OK = re.compile(r"computer|information (systems|technology|science)|\bIT\b|\bMIS\b|data|analytics|statistic|math|engineering|\bSTEM\b"
+                   r"|quantitative|technical|physics|\bGIS\b|geograph|operations research|any (field|discipline)", re.I)
+FINANCE_EXP = re.compile(r"experience\b.{0,60}\b(finance|accounting|financial (analysis|planning|reporting|management)|fp&a|investment (banking|operations)"
+                         r"|commercial banking|equity research|credit|treasury|audit(ing)?|tax)\b"
+                         r"|\b(finance|accounting|fp&a|financial planning|credit|treasury)\b.{0,25}\bexperience", re.I)
+FINANCE_TEAM = re.compile(r"\b(work|sit|be) (in|on|within)\b.{0,25}?\b(model risk management|model validation|fp&a|financial planning (and|&) analysis"
+                          r"|treasury|accounting|investment operations|tax|audit) (function|team|group|department)"
+                          r"|\bjoin (our|the)\b.{0,25}?\b(model risk management|fp&a|treasury|accounting|investment operations|tax|audit) (function|team|group)", re.I)
+DATA_TOOLS = re.compile(r"sql|python|power bi|tableau|looker|bi|business intelligence|data pipelines?|etl|dbt|snowflake"
+                        r"|databricks|spark|pandas", re.I)
+DATA_TITLE = re.compile(r"\bdata\b|automation|\bbi\b|business intelligence|analytics|engineer|developer|\bsystems?\b", re.I)
+
+
+def not_cs(text, title=""):
+    """The first required line asking for a non-cs degree or finance work, or None."""
+    lines = [s for line in _required_lines(text) for s in _sentences(line) if not SOFT.search(s)]
+    # finance data and automation is still data work when the requirements name the tools
+    tools = any(DATA_TOOLS.search(s) or R_TOOL.search(s) for s in lines)
+    for s in lines:
+        m = DEGREE_FIELD.search(s)
+        if m and NON_CS.search(m[2]) and not CS_OK.search(m[2]):
+            return s
+        if FINANCE_EXP.search(s) and not tools:
+            return s
+    team = FINANCE_TEAM.search(text)
+    return team[0] if team and not DATA_TITLE.search(title) else None
+
 def years_required(text):
     general, skill = [], []
     for s in (s for line in _required_lines(text) for s in _sentences(line)):

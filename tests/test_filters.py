@@ -293,3 +293,30 @@ def test_additional_requirements_still_count():
 def test_sas_alone_is_not_a_known_tool():
     assert not skills_ok("Develop SAS programs for the creation of ADaM data sets following CDISC standards.")
     assert skills_ok("Reporting in SAS and SQL")
+
+
+def test_not_cs_degree_and_finance_work():
+    from filters import not_cs
+    # voya, finance-only degree list
+    assert not_cs("Qualifications\n- Bachelor's degree in finance, economics, business administration, or a related field.\n")
+    # hpe, finance experience with no data tools named
+    assert not_cs("Education and Experience Required:\nTypically 0-2 years experience in strategy, planning, operations, finance, "
+                  "or related functional area. First level university degree.\n")
+    # corewell finops, cloud names alone don't make it data work
+    assert not_cs("Required\n- Bachelor's Degree or equivalent\n- Working experience with a public Cloud Financial Management product\n"
+                  "- Knowledge of AWS, Azure and GCP cost tools\n", "FinOps Analyst")
+    # ally, the job sits in a finance risk team even though sql is listed
+    assert not_cs("The Analyst II will work in Ally's Model Risk Management function, under the direction of the Model Validation Director.\n"
+                  "Required\n- Bachelor's degree required; Master's degree preferred.\n- Advanced knowledge of Microsoft Office Excel, Word and SQL required.\n",
+                  "Analytical Tool Validation Analyst II")
+    # murphy, finance data and automation names the tools
+    assert not_cs("Qualifications\n- Bachelor's degree in Finance, Accounting, Data Analytics, Information Systems, Computer Science, or related fields.\n"
+                  "- Minimum 6 months Experience in finance and/or accounting\n- Experience with SQL or Python\n",
+                  "Associate Analyst, Finance Data & Automation") is None
+    # capital one, a quantitative list that includes computer science
+    assert not_cs("Basic Qualifications\n- Bachelor's degree in a quantitative field (Statistics, Economics, Operations Research, Analytics, "
+                  "Mathematics, Computer Science, or a related quantitative field)\n", "Sr. Business Analyst") is None
+    # a preferred mba or finance degree drops nothing
+    assert not_cs("Requirements\n- Bachelor's degree\nPreferred Qualifications\n- MBA or degree in Finance\n") is None
+    # "toll operations, banking, medical" is one option of several, not finance work
+    assert not_cs("Requirements\n- Bachelor's degree or equivalent experience\n") is None
