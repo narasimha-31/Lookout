@@ -31,6 +31,8 @@ create table seen_jobs (
   -- only kept for emailed jobs, so a star or delete can become a lesson
   description text,
   fit real,
+  -- the rule that held a job back
+  drop_reason text,
   unique (company_id, external_job_id)
 );
 

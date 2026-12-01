@@ -119,6 +119,20 @@ def emailed_like(company_id, part):
     return bool(rows)
 
 
+_vc_ids = []
+
+
+def vc_emailed(ats_id):
+    # the startup's posting id sits in the apply link whichever vc board listed it
+    if not _vc_ids:
+        _vc_ids.extend(r["id"] for r in http("GET", _url("companies"), headers=_headers(),
+                                             params={"select": "id", "platform": "in.(consider,getro)"}).json())
+    rows = http("GET", _url("seen_jobs"), headers=_headers(), params={
+        "select": "id", "company_id": f"in.({','.join(map(str, _vc_ids))})", "emailed": "eq.true",
+        "url": f"like.*{ats_id}*", "limit": "1"}).json()
+    return bool(rows)
+
+
 def save_jobs(rows):
     for i in range(0, len(rows), 2000):
         http("POST", _url("seen_jobs"), headers=_headers("resolution=ignore-duplicates,return=minimal"),

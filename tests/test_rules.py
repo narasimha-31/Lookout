@@ -1,0 +1,70 @@
+import json
+import os
+
+import filters as flt
+
+POSTINGS = {p["key"]: p for p in json.load(open(os.path.join(os.path.dirname(__file__), "postings.json"), encoding="utf-8"))}
+
+
+def reason(p):
+    return flt.employer_title_drop(p["company"], p["title"]) or (
+        p["text"] and (flt.jd_drop(p["title"], p["location"], p["text"]) or flt.not_cs(p["text"], p["title"])))
+
+
+def test_real_postings():
+    want = {"totalenergies": "auto-reject employer", "mdanderson": "healthcare employer", "adi": "sponsorship",
+            "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer"}
+    for key, start in want.items():
+        assert (reason(POSTINGS[key]) or "").startswith(start), key
+    for key in ("capone", "upenn", "marathon"):
+        assert reason(POSTINGS[key]) is None, key
+    assert flt.sponsor_friendly(POSTINGS["capone"]["company"], POSTINGS["capone"]["text"])
+    assert flt.sponsor_friendly(POSTINGS["upenn"]["company"], POSTINGS["upenn"]["text"])
+
+
+def test_stripe_posting_is_a_labor_certification_ad():
+    p = POSTINGS["stripe"]
+    assert flt.jd_drop(p["title"], p["location"], p["text"]) == "labor certification ad"
+
+
+def test_totalenergies_visa_line():
+    # from totalenergies' operational compliance analyst posting
+    text = "Requirements\n- Experience with SQL\nThe company is unable to sponsor employment visas or consider candidates on time-limited visa status for this position."
+    assert flt.jd_drop("Analyst", "Houston, TX", text).startswith("sponsorship")
+
+
+def test_company_and_title_rules():
+    assert flt.employer_title_drop("Georgia Power", "Data Analyst") == "auto-reject employer"
+    assert flt.employer_title_drop("U.S. Bank", "Data Analyst") == "auto-reject employer"
+    assert flt.employer_title_drop("Northwell Health", "Data Analyst") == "healthcare employer"
+    assert flt.employer_title_drop("Stryker", "Data Analyst") is None
+    assert flt.employer_title_drop("Medline", "Data Analyst") is None
+    assert flt.employer_title_drop("Amazon", "Data Engineer, New Grad") is None
+    assert flt.employer_title_drop("Google", "Data Analyst") == "big brand, not early career"
+    assert flt.employer_title_drop("Acme", "Lead Data Analyst") == "title word: Lead"
+    assert flt.employer_title_drop("Acme", "Staffing Analyst") is None
+    assert flt.employer_title_drop("Acme", "International Trade Analyst") is None
+    assert flt.employer_title_drop("Acme", "Senior Financial Analyst") == "title word: Financial Analyst"
+
+
+def test_description_rules():
+    base = "Requirements\n- 2+ years with SQL and Python\n"
+    assert flt.jd_drop("Analyst", "", base) is None
+    assert flt.jd_drop("Analyst", "", "Requirements\n- Advanced Excel and SAP\n") == "no technical skill"
+    assert flt.jd_drop("Analyst", "", base + "Must reside in Ohio.").startswith("state residency")
+    assert flt.jd_drop("Analyst", "", base + "Must reside in Texas.") is None
+    assert flt.jd_drop("Analyst", "REMOTE-California", base).startswith("state residency")
+    assert flt.jd_drop("Analyst", "", base + "Multiple Positions Available.\n#LI-DNI") == "labor certification ad"
+    assert flt.jd_drop("Analyst", "", base + "- 3+ years of experience in revenue operations\n").startswith("function years")
+    assert flt.jd_drop("Analyst", "", base + "- Experience with Google Analytics\n").startswith("function years")
+
+
+def test_internship_and_years():
+    assert flt.student_only("Summer Analyst Program", "Must be graduating in May 2027.")
+    assert not flt.student_only("Data Analyst", "Graduated in May 2026 or earlier.")
+    assert flt.years_required("Requirements\n- 3-5 years of experience") == 3
+
+
+def test_boosts():
+    assert flt.fit_boost("Acme", "Houston, TX") and flt.fit_boost("Oncor", "Dallas") and not flt.fit_boost("Acme", "Boston, MA")
+    assert flt.sponsor_friendly("University of Pennsylvania", "") and not flt.sponsor_friendly("Acme", "We do not sponsor.")

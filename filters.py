@@ -267,8 +267,13 @@ def google_senior(company, title):
                                                 or re.search(r"\b(III|IV|V|VI)\b", title))
 
 
+# a graduation still ahead means a student program, the degree was finished may 2026
+GRAD_AHEAD = re.compile(r"graduat\w*[^.\n]{0,40}\b20(2[7-9]|3\d)\b", re.I)
+
+
 def student_only(title, text):
-    return bool(re.search(r"\bintern(ship)?\b|co-op", title, re.I) and STUDENT.search(text))
+    return bool(re.search(r"\bintern(ship)?\b|co-op|\bsummer\b|\bstudent\b|apprentice", title, re.I)
+                and (STUDENT.search(text) or GRAD_AHEAD.search(text)))
 
 
 # "additional requirements" are still requirements, only extra qualifications are wishes
@@ -316,7 +321,7 @@ FINANCE_EXP = re.compile(r"experience\b.{0,60}\b(finance|accounting|financial (a
 FINANCE_TEAM = re.compile(r"\b(work|sit|be) (in|on|within)\b.{0,25}?\b(model risk management|model validation|fp&a|financial planning (and|&) analysis"
                           r"|treasury|accounting|investment operations|tax|audit) (function|team|group|department)"
                           r"|\bjoin (our|the)\b.{0,25}?\b(model risk management|fp&a|treasury|accounting|investment operations|tax|audit) (function|team|group)", re.I)
-DATA_TOOLS = re.compile(r"sql|python|power bi|tableau|looker|bi|business intelligence|data pipelines?|etl|dbt|snowflake"
+DATA_TOOLS = re.compile(r"\bsql\b|python|power bi|tableau|looker|\bbi\b|business intelligence|data pipelines?|\betl\b|\bdbt\b|snowflake"
                         r"|databricks|spark|pandas", re.I)
 DATA_TITLE = re.compile(r"\bdata\b|automation|\bbi\b|business intelligence|analytics|engineer|developer|\bsystems?\b", re.I)
 
@@ -350,8 +355,8 @@ def years_required(text):
             if re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
                 continue
             nums = [NUMBER_WORDS.get(x.lower()) or int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
-            # "3-5 years" is a five year job, while "1-4" still takes juniors
-            n = nums[-1] if nums[0] >= 3 else nums[0]
+            # the low end of a range is the bar, "3-5 years" takes three
+            n = nums[0]
             # bigger numbers are company history, like "over 30 years of experience"
             if n <= 15:
                 (plain if GENERAL.match(s[m.end():]) else narrow).append(n)
@@ -388,3 +393,91 @@ def html_to_text(raw):
     s = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
     lines = [" ".join(line.split()) for line in s.splitlines()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+# employers ruled out whatever the job
+AUTO_REJECT = re.compile(r"southern company|georgia power|alabama power|mississippi power|nicor gas|southern power|powersecure"
+                         r"|\bu\.?\s?s\.? bank\b|\bally\b|totalenergies", re.I)
+# hospitals, health systems, insurers and pharmacy chains; device makers and distributors are fine
+HEALTHCARE = re.compile(r"hospital|health ?system|\bhealth\b|healthcare|medical center|\bmedicine\b|\bclinic\b|unitedhealth|optum|\bcvs\b"
+                        r"|aetna|walgreens|corewell|highmark|caresource|intermountain|presbyterian|northwell|mass general|johns hopkins"
+                        r"|md anderson|sloan kettering|\bemory\b|\bhca\b|adventhealth|kaiser|cedars|uchealth|upmc|humana|cigna|elevance"
+                        r"|centene|molina|anthem|blue cross|blue shield|methodist|baptist|memorial|st\.? luke|mercy|children'?s"
+                        r"|baylor scott|ascension|trinity health|providence|sutter|dignity|banner|geisinger|ochsner|atrium|novant"
+                        r"|advocate|sanford|mayo clinic|cleveland clinic|christus|tenet|universal health|lifepoint", re.I)
+BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|bank of america)\b", re.I)
+EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
+TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|interns?|internship|co-?op|financial analyst|fp&a|accountant"
+                        r"|accounting|credit|treasury|tax|auditor)\b", re.I)
+
+
+def employer_title_drop(company, title):
+    """Why the company or title rules this job out, or None. Needs no description."""
+    if AUTO_REJECT.search(company):
+        return "auto-reject employer"
+    # medical schools are universities, not hospitals
+    if HEALTHCARE.search(company) and not re.search(r"(college|school) of medicine", company, re.I):
+        return "healthcare employer"
+    if BIG.search(company) and not EARLY.search(title):
+        return "big brand, not early career"
+    m = TITLE_DROP.search(title)
+    return f"title word: {m[0]}" if m else None
+
+
+TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|spark|etl|alteryx"
+                           r"|qlik|bigquery|redshift|pandas|sas|stata|matlab|vba|javascript|java|c\+\+|c#|scala|arcgis|gis)\b", re.I)
+NO_SPONSOR = re.compile(r"time-limited visa status|will not seek to sponsor|will not sponsor at any time|unable to sponsor"
+                        r"|must not require sponsorship now or in the future|export licens\w* approval", re.I)
+STATES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa"
+          "|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada"
+          "|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island"
+          "|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming")
+RESIDENCY = re.compile(rf"(may be hired only in\s+|must (reside|live) in\s+|remote\s*-\s*)(the state of )?({STATES})\b", re.I)
+SUPERVISES = re.compile(r"accountable for direct supervision|supervis\w* (a team of |other )?analysts|recommendations concerning selection, "
+                        r"termination|performance appraisal", re.I)
+LABOR_CERT = re.compile(r"\(\d\) years of experience in each of the following", re.I)
+# years tied to work outside the cs and data lane
+FUNCTION_YEARS = re.compile(r"revenue operations|sales operations|pharmacy|\bpbm\b|managed care|call planning|territory alignment"
+                            r"|transportation|fleet|as an it (business|functional) analyst|\bscm\b|credit risk|paid search|affiliate"
+                            r"|web analytics|identity and access|\biam\b", re.I)
+FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore)|\bEpic\b")
+
+
+def jd_drop(title, location, text):
+    """Why the description rules this job out, or None. Only for jobs with a description."""
+    lines = [x for line in _required_lines(text) for x in _sentences(line) if not SOFT.search(x)]
+    # a preferred sql still marks a technical job, excel or sap alone never does
+    if not (TECH_REQUIRED.search(text) or R_TOOL.search(text)):
+        return "no technical skill"
+    for x in _sentences(text):
+        if NO_SPONSOR.search(x):
+            return f"sponsorship: {x[:120]}"
+    m = RESIDENCY.search(f"{title}\n{location}\n{text}")
+    if m and m[4].lower() != "texas":
+        return f"state residency: {m[0]}"
+    m = SUPERVISES.search(text)
+    if m:
+        return f"supervision: {m[0]}"
+    if LABOR_CERT.search(text) or ("multiple positions available" in text.lower() and "#li-dni" in text.lower()):
+        return "labor certification ad"
+    for x in lines:
+        if (YEARS.search(x) and FUNCTION_YEARS.search(x)) or FUNCTION_TOOLS.search(x):
+            return f"function years: {x[:120]}"
+    return None
+
+
+SPONSOR_OK = re.compile(r"will consider sponsoring|sponsorship (is )?available|visa sponsorship (is )?provided", re.I)
+UNIVERSITY = re.compile(r"universit|\bcollege\b|institute of technology", re.I)
+ENERGY = re.compile(r"energy|power|electric|\boil\b|\bgas\b|petroleum|\blng\b|midstream|pipeline|utilit|refin|solar|wind|nuclear|grid"
+                    r"|ercot|oncor|chevron|exxon|shell|\bbp\b|conoco|occidental|valero|phillips 66|kinder morgan|cheniere|baker hughes"
+                    r"|\bslb\b|halliburton|\bnrg\b|vistra|centerpoint|entergy|nextera|dominion|xcel|ameren|evergy|\bdte\b|edison|sempra"
+                    r"|calpine|constellation|talen|\bapa\b|devon|diamondback|coterra|targa|williams companies|oneok|enbridge|marathon"
+                    r"|murphy oil|citgo|hf sinclair|pbf|delek|motiva|crescent|chord|permian|talos|nov\b|westlake|lyondell", re.I)
+
+
+def sponsor_friendly(company, text):
+    return bool(SPONSOR_OK.search(text or "") or UNIVERSITY.search(company))
+
+
+def fit_boost(company, location):
+    return bool(re.search(r"\b(TX|Texas)\b", location or "") or ENERGY.search(company))

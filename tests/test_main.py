@@ -56,7 +56,8 @@ def test_emailed_job_saves_description_and_fit(world, monkeypatch):
     world["jobs"] = [job(1)]
     assert main.check(company(), F, model={"w": {}, "b": 0, "good": 30, "bad": 30})[0] == 1
     row = [r for r in world["saved"] if r["emailed"]][0]
-    assert row["fit"] == 0.9 and "SQL" in row["description"]
+    # austin is in texas, which raises the fit
+    assert row["fit"] == 1.0 and "SQL" in row["description"]
 
 
 def test_broken_model_still_emails(world, monkeypatch):
@@ -197,7 +198,7 @@ def test_portfolio_email_names_startup(world):
     world["jd"] = {"1": ""}
     c = {**company(), "name": "Accel portfolio"}
     assert main.check(c, F)[0] == 1
-    assert world["sent"] == ["New role at Startup Co (via Accel portfolio): Data Analyst, Austin, TX"]
+    assert world["sent"] == ["[NO JD] New role at Startup Co (via Accel portfolio): Data Analyst, Austin, TX"]
 
 
 def test_unchanged_board_skips_database(world, monkeypatch):
@@ -494,3 +495,20 @@ def test_unsorted_workday_board_gets_a_full_read_each_hour(world, monkeypatch):
     assert world["health"][1]["deep_at"]
     main.run()
     assert asked[-1] == main.PAGED_NEWEST["workday"]
+
+
+def test_same_startup_job_from_two_vc_boards_sends_once(world, monkeypatch):
+    monkeypatch.setattr(main.db, "vc_emailed", lambda ats: False)
+    main.VC_SENT.clear()
+    link = "https://jobs.ashbyhq.com/parallel/31b2eb9b-4213-45f5-8fc4-2b51148460dd"
+    world["jd"] = {"1": "<p>Requirements: SQL and Python</p>", "2": "<p>Requirements: SQL and Python</p>"}
+    world["jobs"] = [Job("1", "Analytics Engineer", "Palo Alto, CA", link, {}, "Parallel Web Systems")]
+    assert main.check({**company(), "name": "Khosla Ventures portfolio", "platform": "getro"}, F)[0] == 1
+    world["jobs"] = [Job("2", "Analytics Engineer", "Palo Alto, CA", link + "?utm_source=jobs.firstround.com", {}, "Parallel Web Systems")]
+    assert main.check({**company(), "id": 2, "name": "First Round portfolio", "platform": "consider"}, F)[0] == 0
+
+
+def test_rule_drops_keep_their_reason(world):
+    world["jobs"] = [Job("1", "Lead Data Analyst", "Austin, TX", "https://x/1")]
+    main.check(company(), F)
+    assert world["saved"][-1]["drop_reason"] == "title word: Lead"

@@ -5,6 +5,7 @@ import sys
 import time
 import traceback
 from collections import Counter
+from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -33,10 +34,42 @@ def load_env(path=".env"):
             os.environ.setdefault(k.strip(), v.strip())
 
 
-def _row(company, job, emailed=False, repost=False, description=None, score=None):
+def _row(company, job, emailed=False, repost=False, description=None, score=None, reason=None):
     # a posting listing dozens of offices overflows the database index
     return {"company_id": company["id"], "external_job_id": job.id, "title": job.title[:300], "location": job.location[:500],
-            "url": job.url, "emailed": emailed, "possible_repost": repost, "description": description, "fit": score}
+            "url": job.url, "emailed": emailed, "possible_repost": repost, "description": description, "fit": score,
+            "drop_reason": reason and reason[:300]}
+
+
+VC = ("consider", "getro")
+# vc boards share startups, one posting shows up on several; ids sent this run, the database covers earlier runs
+VC_SENT, VC_LOCK = set(), Lock()
+
+
+def _ats_id(url):
+    """The startup board's own posting id in a link, the same whichever vc board lists it."""
+    m = (re.search(r"gh_jid=(\d+)", url) or re.search(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", url, re.I)
+         or re.search(r"/(\d{6,})(?:[/?#]|$)", url))
+    return m and m[1].lower()
+
+
+def _why(company, job, text, years, f):
+    """The first rule that drops this job, or None."""
+    name = job.company or company["name"]
+    checks = [
+        lambda: not text and flt.title_wide(job.title, f) and "wide title with no description",
+        lambda: text and flt.jd_drop(job.title, job.location, text),
+        lambda: text and (flt.not_cs(text, job.title) and f"degree or finance work: {flt.not_cs(text, job.title)}"),
+        lambda: (flt.software_required(text) or "") and f"software language: {flt.software_required(text)}",
+        lambda: (flt.dealbreakers(text, f) or [None])[0],
+        lambda: flt.student_only(job.title, text) and "internship needs enrollment",
+        lambda: flt.google_senior(name, job.title) and "google senior level",
+        # with no location listed the title can name the place, "Frankfurt, Germany Working Student"
+        lambda: not flt.location_ok(job.location, f) and "location",
+        lambda: flt.abroad(job.location, text if job.location else f"{job.title}\n{text}", f) and "outside the us",
+        lambda: years is not None and years > flt.max_years(job.title) and f"asks {years} years",
+    ]
+    return next((r for r in (c() for c in checks) if r), None)
 
 
 def _posting(job_id):
@@ -85,26 +118,31 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     sent = 0
     skipped_ids = {j.id for j in skipped}
     for job in (j for j in new if j.id not in skipped_ids):
+        name = job.company or company["name"]
+        # company and title rules need no description, so the page is not even fetched
+        why = flt.employer_title_drop(name, job.title)
+        if why:
+            save([_row(company, job, reason=why)])
+            continue
         jd = _detail(company, job)
         text = flt.html_to_text(jd)
         years = flt.years_required(text)
-        # every description has to name a real data tool; with no description the matching title is enough, you check the posting
-        unsure = (not flt.skills_ok(text, office=False) if flt.title_wide(job.title, f)
-                  else bool(text) and not flt.skills_ok(text))
-        # the posting page can name a place the job list left out
-        if (unsure or flt.software_required(text) or flt.dealbreakers(text, f) or flt.student_only(job.title, text)
-                or flt.not_cs(text, job.title)
-                or flt.google_senior(job.company or company["name"], job.title)
-                # with no location listed the title can name the place, "Frankfurt, Germany Working Student"
-                or not flt.location_ok(job.location, f)
-                or flt.abroad(job.location, text if job.location else f"{job.title}\n{text}", f)
-                or (years is not None and years > flt.max_years(job.title))):
-            save([_row(company, job)])
+        why = _why(company, job, text, years, f)
+        if why:
+            save([_row(company, job, reason=why)])
             continue
         # an edited title changes the address of a posting already sent
         number = _posting(job.id)
         if number and db.emailed_like(company["id"], number):
-            save([_row(company, job)])
+            save([_row(company, job, reason="already sent, title edited")])
+            continue
+        ats = _ats_id(job.url) if company["platform"] in VC else None
+        with VC_LOCK:
+            dup = ats and (ats in VC_SENT or db.vc_emailed(ats))
+            if ats and not dup:
+                VC_SENT.add(ats)
+        if dup:
+            save([_row(company, job, reason="already sent from another vc board")])
             continue
         repost = db.is_repost(company["id"], job.title[:300], job.location[:500])
         flags = [f"asks for {years} years" if years is not None else "no experience mentioned"]
@@ -112,12 +150,18 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             flags.append("possible repost")
         if not text:
             flags.append("no description on this board, check sponsorship on the posting")
-        name = f"{job.company} (via {company['name']})" if job.company else company["name"]
+        tags = (["NO JD"] if not text else []) + (["SPONSOR-FRIENDLY"] if flt.sponsor_friendly(name, text) else [])
+        label = f"{job.company} (via {company['name']})" if job.company else company["name"]
         first_seen = datetime.now(ZoneInfo("America/Chicago")).strftime("%b %d, %I:%M %p CT")
         score = fit.score(model, job.title, text)
+        fit_line = fit.label(model, job.title, text)
+        if flt.fit_boost(name, job.location):
+            # texas and energy companies rank higher
+            score = score if score is None else min(1.0, score + 0.1)
+            fit_line = f"{round(score * 100)}% (raised for Texas or energy)" if score is not None else fit_line
+            flags.append("Texas or energy company")
         # send before saving so a failed send is retried next run
-        mail.send(mail.job_email(name, job, jd, flags, first_seen, fit=fit.label(model, job.title, text),
-                                 key=f"{company['id']}:{job.id}"))
+        mail.send(mail.job_email(label, job, jd, flags, first_seen, fit=fit_line, key=f"{company['id']}:{job.id}", tags=tags))
         db.save_jobs([_row(company, job, emailed=True, repost=repost, description=text[:fit.TEXT_CHARS], score=score)])
         sent += 1
     return sent, len(jobs), fingerprint
