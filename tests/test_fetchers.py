@@ -1,3 +1,4 @@
+import threading
 from concurrent.futures import ThreadPoolExecutor
 import time
 import json
@@ -695,17 +696,18 @@ def test_rmk_search_newest_first(monkeypatch):
     assert calls[0][2]["params"]["sortColumn"] == "referencedate"
 
 
-def test_workday_asks_one_at_a_time(monkeypatch):
-    busy, most = [0], [0]
+def test_workday_asks_a_few_at_a_time(monkeypatch):
+    busy, most, lock = [0], [0], threading.Lock()
 
     def request(method, url, **kw):
-        busy[0] += 1
-        most[0] = max(most[0], busy[0])
-        time.sleep(0.01)
-        busy[0] -= 1
+        with lock:
+            busy[0] += 1
+            most[0] = max(most[0], busy[0])
+        time.sleep(0.05)
+        with lock:
+            busy[0] -= 1
         return Resp({})
     monkeypatch.setattr(fetchers.requests, "request", request)
-    monkeypatch.setattr(fetchers, "WORKDAY_GAP", 0)
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(lambda i: fetchers.http("GET", f"https://a{i}.wd5.myworkdayjobs.com/x"), range(12)))
-    assert most[0] == 1
+    assert most[0] == 4

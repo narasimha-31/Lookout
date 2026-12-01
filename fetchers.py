@@ -6,13 +6,12 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote
 
 import requests
-from threading import Lock
+from threading import Lock, Semaphore
 
 DEJOBS_TURN = Lock()
 GETRO_TURN = Lock()
 # workday counts every tenant as one visitor
-WORKDAY_TURN = Lock()
-WORKDAY_GAP = 0.3
+WORKDAY_TURN = Semaphore(4)
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
@@ -31,10 +30,7 @@ class Job:
 def http(method, url, **kw):
     if ".myworkdayjobs.com" in url:
         with WORKDAY_TURN:
-            try:
-                return _http(method, url, **kw)
-            finally:
-                time.sleep(WORKDAY_GAP)
+            return _http(method, url, **kw)
     return _http(method, url, **kw)
 
 
