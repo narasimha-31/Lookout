@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+import time
 import json
 
 import fetchers
@@ -11,6 +13,9 @@ class Resp:
 
     def json(self):
         return self._data
+
+    def raise_for_status(self):
+        pass
 
 
 def fake_http(routes, calls):
@@ -688,3 +693,19 @@ def test_rmk_search_newest_first(monkeypatch):
         "https://careers.hubbell.com/job/Manchester-Pricing-Analyst-Manchester%2C-NH-NH-03109-5311/1453222800/",
         "Manchester Pricing Analyst", "Manchester, NH")]
     assert calls[0][2]["params"]["sortColumn"] == "referencedate"
+
+
+def test_workday_asks_one_at_a_time(monkeypatch):
+    busy, most = [0], [0]
+
+    def request(method, url, **kw):
+        busy[0] += 1
+        most[0] = max(most[0], busy[0])
+        time.sleep(0.01)
+        busy[0] -= 1
+        return Resp({})
+    monkeypatch.setattr(fetchers.requests, "request", request)
+    monkeypatch.setattr(fetchers, "WORKDAY_GAP", 0)
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(lambda i: fetchers.http("GET", f"https://a{i}.wd5.myworkdayjobs.com/x"), range(12)))
+    assert most[0] == 1

@@ -479,6 +479,18 @@ def test_a_site_that_turns_the_run_away_is_left_alone(world, monkeypatch, capsys
     assert "skipped" in capsys.readouterr().out
 
 
+def test_turned_away_sends_one_email_a_day(world, monkeypatch):
+    monkeypatch.setattr(main.db, "companies", lambda: [company(i) for i in range(1, 41)])
+    monkeypatch.setattr(main.fetchers, "fetch_list", lambda c, newest=None: (_ for _ in ()).throw(RuntimeError("429 Client Error")))
+    told = []
+    monkeypatch.setattr(main.mail, "alerts", lambda q, days=14: told)
+    main.run()
+    assert sum("turning Lookout away" in s for s in world["sent"]) == 1
+    told.append("sent today")
+    main.run()
+    assert sum("turning Lookout away" in s for s in world["sent"]) == 1
+
+
 def test_long_location_is_cut_to_fit_the_index(world):
     world["jobs"] = [job(1, title="Nurse", loc="Houston, TX; " * 500)]
     main.check(company(), F)

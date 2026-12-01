@@ -258,6 +258,12 @@ def run():
     print(f"work {sum(s for s, _ in took.values()):.0f}s over 12 workers, took {time.monotonic() - start:.0f}s, slowest {slowest}")
     if skipped:
         print("skipped after 429s " + ", ".join(f"{k} {v}" for k, v in skipped.items()))
+        for platform, n in skipped.items():
+            subject = f"{platform.title()} is turning Lookout away"
+            # once a day is enough to know
+            if not _quietly(mail.alerts, f"subject:({subject})", 1):
+                _quietly(mail.send, mail.notice(subject, f"{n} {platform} boards were skipped this run after repeated 429s. "
+                                                         "They are tried again on the next run."))
     if unsent:
         _quietly(db.save_jobs, unsent)
     _quietly(db.save_health, [r[2] for r in results])
