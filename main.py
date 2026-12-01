@@ -217,9 +217,9 @@ def workday_down(now=None):
     return (t.weekday() == 4 and t.hour >= 23) or (t.weekday() == 5 and t.hour < 3)
 
 
-def run(only=None, workers=12):
+def run():
     f = db.filters()
-    companies = [c for c in db.companies() if not flt.offshore(c["name"]) and (not only or c["platform"] == only)]
+    companies = [c for c in db.companies() if not flt.offshore(c["name"])]
     if workday_down():
         companies = [c for c in companies if c["platform"] != "workday"]
     health = db.all_health()
@@ -252,16 +252,12 @@ def run(only=None, workers=12):
             took[c["id"]] = (time.monotonic() - start, c["platform"])
 
     start = time.monotonic()
-    with ThreadPoolExecutor(workers) as pool:
+    with ThreadPoolExecutor(12) as pool:
         results = list(pool.map(timed, companies))
     slowest = ", ".join(f"{p} {s:.0f}s" for s, p in sorted(took.values(), reverse=True)[:10])
-    print(f"work {sum(s for s, _ in took.values()):.0f}s over {workers} workers, took {time.monotonic() - start:.0f}s, slowest {slowest}")
+    print(f"work {sum(s for s, _ in took.values()):.0f}s over 12 workers, took {time.monotonic() - start:.0f}s, slowest {slowest}")
     if skipped:
         print("skipped after 429s " + ", ".join(f"{k} {v}" for k, v in skipped.items()))
-        # the workflow starts the slow workday run from this
-        if os.environ.get("GITHUB_OUTPUT"):
-            with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-                out.write(f"refused={' '.join(skipped)}\n")
         for platform, n in skipped.items():
             subject = f"{platform.title()} is turning Lookout away"
             # once a day is enough to know
@@ -398,16 +394,7 @@ def audit():
 if __name__ == "__main__":
     load_env()
     try:
-        if "--audit" in sys.argv:
-            audit()
-        elif "--heartbeat" in sys.argv:
-            heartbeat()
-        elif "--slow-workday" in sys.argv:
-            # one board at a time with a pause, for when workday turns the normal run away
-            fetchers.WORKDAY_GAP = 1.5
-            run(only="workday", workers=1)
-        else:
-            run()
+        audit() if "--audit" in sys.argv else heartbeat() if "--heartbeat" in sys.argv else run()
     except Exception as e:
         # never print details, the logs are public
         print(f"run failed: {type(e).__name__}")

@@ -10,8 +10,6 @@ from threading import Lock
 
 DEJOBS_TURN = Lock()
 GETRO_TURN = Lock()
-# set by the slow workday run
-WORKDAY_GAP = 0
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 
@@ -28,8 +26,6 @@ class Job:
 
 
 def http(method, url, **kw):
-    if WORKDAY_GAP and ".myworkdayjobs.com" in url:
-        time.sleep(WORKDAY_GAP)
     headers = {"User-Agent": UA, "Accept": "application/json", **kw.pop("headers", {})}
     for attempt in (1, 2):
         try:
