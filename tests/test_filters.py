@@ -176,6 +176,8 @@ def test_student_only():
     assert student_only("Internship: Software Engineer", "Ongoing studies in Computer Science.")
     assert student_only("Data Analyst Intern", "Must be currently enrolled in a degree program.")
     assert student_only("Summer Internship - Data", "Rising senior pursuing a bachelor's degree.")
+    assert student_only("Support Group Intern - Data Engineering", "Requirements: Current university student")
+    assert student_only("Data Intern", "Must be a current full-time undergraduate student.")
     assert not student_only("Data Analyst Intern", "Bachelor's degree in a related field.")
     assert not student_only("Data Analyst", "Must be currently enrolled in a degree program.")
 
