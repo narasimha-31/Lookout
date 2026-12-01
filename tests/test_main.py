@@ -512,3 +512,10 @@ def test_rule_drops_keep_their_reason(world):
     world["jobs"] = [Job("1", "Lead Data Analyst", "Austin, TX", "https://x/1")]
     main.check(company(), F)
     assert world["saved"][-1]["drop_reason"] == "title word: Lead"
+
+
+def test_intern_title_drops_only_without_description(world):
+    world["jobs"] = [Job("1", "Data Analyst Intern", "Austin, TX", "https://x/1"), Job("2", "Data Analyst Intern II", "Austin, TX", "https://x/2")]
+    world["jd"] = {"1": "", "2": "<p>Requirements: SQL and Python. Open to recent graduates.</p>"}
+    assert main.check(company(), F)[0] == 1
+    assert [r["drop_reason"] for r in world["saved"] if r["external_job_id"] == "1"] == ["intern title with no description"]

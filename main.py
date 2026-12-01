@@ -58,6 +58,7 @@ def _why(company, job, text, years, f):
     name = job.company or company["name"]
     checks = [
         lambda: not text and flt.title_wide(job.title, f) and "wide title with no description",
+        lambda: not text and re.search(r"\bintern(ship)?s?\b|co-?op", job.title, re.I) and "intern title with no description",
         lambda: text and flt.jd_drop(job.title, job.location, text),
         lambda: text and (flt.not_cs(text, job.title) and f"degree or finance work: {flt.not_cs(text, job.title)}"),
         lambda: (flt.software_required(text) or "") and f"software language: {flt.software_required(text)}",

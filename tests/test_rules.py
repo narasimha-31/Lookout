@@ -68,3 +68,8 @@ def test_internship_and_years():
 def test_boosts():
     assert flt.fit_boost("Acme", "Houston, TX") and flt.fit_boost("Oncor", "Dallas") and not flt.fit_boost("Acme", "Boston, MA")
     assert flt.sponsor_friendly("University of Pennsylvania", "") and not flt.sponsor_friendly("Acme", "We do not sponsor.")
+
+
+def test_interns_need_their_description():
+    assert flt.employer_title_drop("Live Nation", "Strategy and Analytics Intern") is None
+    assert flt.employer_title_drop("DaVita", "Data Analyst") == "healthcare employer"

@@ -402,12 +402,13 @@ AUTO_REJECT = re.compile(r"southern company|georgia power|alabama power|mississi
 HEALTHCARE = re.compile(r"hospital|health ?system|\bhealth\b|healthcare|medical center|\bmedicine\b|\bclinic\b|unitedhealth|optum|\bcvs\b"
                         r"|aetna|walgreens|corewell|highmark|caresource|intermountain|presbyterian|northwell|mass general|johns hopkins"
                         r"|md anderson|sloan kettering|\bemory\b|\bhca\b|adventhealth|kaiser|cedars|uchealth|upmc|humana|cigna|elevance"
-                        r"|centene|molina|anthem|blue cross|blue shield|methodist|baptist|memorial|st\.? luke|mercy|children'?s"
+                        r"|centene|molina|anthem|blue cross|blue shield|davita|methodist|baptist|memorial|st\.? luke|mercy|children'?s"
                         r"|baylor scott|ascension|trinity health|providence|sutter|dignity|banner|geisinger|ochsner|atrium|novant"
                         r"|advocate|sanford|mayo clinic|cleveland clinic|christus|tenet|universal health|lifepoint", re.I)
 BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|bank of america)\b", re.I)
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
-TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|interns?|internship|co-?op|financial analyst|fp&a|accountant"
+# internships are judged on their description, see student_only
+TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|fp&a|accountant"
                         r"|accounting|credit|treasury|tax|auditor)\b", re.I)
 
 
