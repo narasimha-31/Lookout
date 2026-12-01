@@ -322,3 +322,22 @@ def test_not_cs_degree_and_finance_work():
     assert not_cs("Requirements\n- Bachelor's degree\nPreferred Qualifications\n- MBA or degree in Finance\n") is None
     # "toll operations, banking, medical" is one option of several, not finance work
     assert not_cs("Requirements\n- Bachelor's degree or equivalent experience\n") is None
+
+
+def test_language_list_in_brackets_can_be_met_with_python():
+    assert not software_required("Requirements:\n- Experience in object-oriented programming languages (Python, Java, C#).")
+    assert software_required("Requirements:\n- Experience in object-oriented languages (Java, C#).")
+
+
+def test_data_titles_on_tax_or_credit_teams_stay():
+    from filters import employer_title_drop
+    assert employer_title_drop("Legora", "Legal Data Analyst - Tax (NYC)") is None
+    assert employer_title_drop("Acme", "Senior Tax Analyst") == "title word: Tax"
+    assert employer_title_drop("Acme", "Tax Data Manager") == "title word: Manager"
+
+
+def test_procore_as_employer_is_not_a_tool():
+    from filters import jd_drop
+    assert jd_drop("Senior GRC Analyst", "Austin, TX", "Procore Technologies is the leading partner for construction. "
+                   "Requirements:\n- SQL and Python for risk reporting.") is None
+    assert jd_drop("Project Analyst", "Austin, TX", "Requirements:\n- Experience with Procore and SQL.")

@@ -133,7 +133,7 @@ def software_required(text):
         if set(hits) <= {"C", "Go"} and not re.search(r"programming|languages?|coding", s, re.I):
             continue
         # "Python, Java, or SQL" can be met with python or sql
-        if re.search(r"\bor\b|/|\be\.?g\b|such as|like", s, re.I) and skills_ok(s, office=False):
+        if re.search(r"\bor\b|/|\be\.?g\b|such as|like|\(", s, re.I) and skills_ok(s, office=False):
             continue
         return s
     return None
@@ -421,8 +421,10 @@ def employer_title_drop(company, title):
         return "healthcare employer"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
-    m = TITLE_DROP.search(title)
-    return f"title word: {m[0]}" if m else None
+    # a data role on a tax or credit team is still data work
+    words = [w for w in TITLE_DROP.findall(title)
+             if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a", w) and DATA_TITLE.search(title))]
+    return f"title word: {words[0]}" if words else None
 
 
 TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|spark|etl|alteryx"
@@ -441,7 +443,7 @@ LABOR_CERT = re.compile(r"\(\d\) years of experience in each of the following", 
 FUNCTION_YEARS = re.compile(r"revenue operations|sales operations|pharmacy|\bpbm\b|managed care|call planning|territory alignment"
                             r"|transportation|fleet|as an it (business|functional) analyst|\bscm\b|credit risk|paid search|affiliate"
                             r"|web analytics|identity and access|\biam\b", re.I)
-FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore)|\bEpic\b")
+FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore(?! technologies))|\bEpic\b")
 
 
 def jd_drop(title, location, text):
