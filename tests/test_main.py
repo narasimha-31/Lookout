@@ -531,3 +531,22 @@ def test_intern_title_drops_only_without_description(world):
     world["jd"] = {"1": "", "2": "<p>Requirements: SQL and Python. Open to recent graduates.</p>"}
     assert main.check(company(), F)[0] == 1
     assert [r["drop_reason"] for r in world["saved"] if r["external_job_id"] == "1"] == ["intern title with no description"]
+
+
+def test_slow_run_checks_only_workday(world, monkeypatch):
+    boards = [dict(company(1), platform="workday"), dict(company(2), platform="greenhouse")]
+    monkeypatch.setattr(main.db, "companies", lambda: boards)
+    asked = []
+    monkeypatch.setattr(main.fetchers, "fetch_list", lambda c, newest=None: asked.append(c["id"]) or [])
+    main.run(only="workday", workers=1)
+    assert asked == [1]
+
+
+def test_refused_run_tells_the_workflow(world, monkeypatch, tmp_path):
+    monkeypatch.setattr(main.db, "companies", lambda: [dict(company(i), platform="workday") for i in range(1, 21)])
+    monkeypatch.setattr(main.fetchers, "fetch_list", lambda c, newest=None: (_ for _ in ()).throw(RuntimeError("429 Client Error")))
+    monkeypatch.setattr(main.mail, "alerts", lambda q, days=14: ["told"])
+    out = tmp_path / "out"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    main.run()
+    assert out.read_text() == "refused=workday\n"
