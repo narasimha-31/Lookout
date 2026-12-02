@@ -105,6 +105,11 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     if fingerprint == (before or {}).get("ids_hash"):
         return 0, len(jobs), fingerprint
 
+    blank = [j.id for j in jobs if not j.title]
+    if blank:
+        known = db.seen_ids(company["id"], blank)
+        jobs = [j for j in jobs if j.title or j.id not in known]
+        jobs = fetchers.fill_titles(company, jobs)
     # only matching titles are looked up by id, supabase logs every request url and long id lists fill the log quota
     jobs_ok = [j for j in jobs if flt.title_ok(j.title, f) or flt.title_maybe(j.title, f)]
     seen = db.seen_ids(company["id"], [j.id for j in jobs_ok]) if jobs_ok else set()

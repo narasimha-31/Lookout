@@ -424,6 +424,15 @@ def test_taleo(monkeypatch):
     assert fetchers.fetch_detail(c, j) == "<p>SQL: 2 years</p>"
 
 
+def test_taleo_title_from_the_job_page_when_the_list_has_none(monkeypatch):
+    state = "ftlx0!|!154044!|!false!|!Data Analyst!|!STR0037!|!801 Charlotte!|!Kansas City"
+    monkeypatch.setattr(fetchers, "http", fake_http({"jobdetail": Resp(text=f'<input id="initialHistory" value="{state}">')}, []))
+    c = {"platform": "taleo", "board": "evergy.taleo.net/evergy_external_career_section/8360483464"}
+    blank, named = Job("STR0037", "", "", "https://x/jobdetail.ftl?job=STR0037"), Job("A1", "Planner", "", "u")
+    assert [j.title for j in fetchers.fill_titles(c, [blank, named])] == ["Data Analyst", "Planner"]
+    assert fetchers.fill_titles({"platform": "greenhouse"}, [blank])[0].title == ""
+
+
 def test_sfxml_fills_template_fields_from_the_posting(monkeypatch):
     job = Job("1559", "Retail Marketing Analyst", "", "https://career8.successfactors.com/career?company=kia1&career_job_req_id=1559",
               {"description": "<p>Pay [[salaryMin]] - [[salaryMid]]</p>"})

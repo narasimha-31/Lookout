@@ -689,6 +689,19 @@ def _taleo_detail(c, job):
     return max(fields, key=len).replace("!*!", "").replace("\\:", ":")
 
 
+def fill_titles(c, jobs):
+    # some taleo boards list no columns, the title sits just before the job number on its page
+    out = []
+    for j in jobs:
+        if c["platform"] == "taleo" and not j.title:
+            found = re.search(r'id="initialHistory"[^>]*value="([^"]*)"', http("GET", j.url, headers={"Accept": "text/html"}).text)
+            fields = unquote(html.unescape(found[1])).split("!|!") if found else []
+            if j.id in fields[1:]:
+                j = Job(j.id, fields[fields.index(j.id) - 1], j.location, j.url, j.raw, j.company)
+        out.append(j)
+    return out
+
+
 NOT_JOBS = re.compile(r"view all|see all|more jobs|unsubscribe|manage|preferences|privacy|apply now|sign in|log in|search jobs|edit alert", re.I)
 
 
