@@ -239,7 +239,8 @@ def test_html_to_text():
 
 
 def test_software_languages_only_when_required():
-    assert software_required("Requirements:\n- SQL, Python, and Java")
+    assert not software_required("Requirements:\n- SQL, Python, and Java")
+    assert not software_required("Develop and maintain analytical applications using C#, Python, SQL, and related technologies.")
     assert software_required("Must have strong C++ skills.")
     assert not software_required("Programming languages (eg, Python, C#, Java, or SQL).")
     assert not software_required("Requirements:\n- SQL and Python\nPreferred Qualifications:\n- Java and C++")

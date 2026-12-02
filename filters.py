@@ -132,8 +132,8 @@ def software_required(text):
             continue
         if set(hits) <= {"C", "Go"} and not re.search(r"programming|languages?|coding", s, re.I):
             continue
-        # "Python, Java, or SQL" can be met with python or sql
-        if re.search(r"\bor\b|/|\be\.?g\b|such as|like|\(", s, re.I) and skills_ok(s, office=False):
+        # an extra language next to python or sql is fine
+        if skills_ok(s, office=False):
             continue
         return s
     return None
