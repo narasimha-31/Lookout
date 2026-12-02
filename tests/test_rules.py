@@ -12,7 +12,7 @@ def reason(p):
 
 
 def test_real_postings():
-    want = {"totalenergies": "auto-reject employer", "mdanderson": "healthcare employer", "adi": "sponsorship",
+    want = {"totalenergies": "auto-reject employer", "mdanderson": "function years", "adi": "sponsorship",
             "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer"}
     for key, start in want.items():
         assert (reason(POSTINGS[key]) or "").startswith(start), key
@@ -36,7 +36,7 @@ def test_totalenergies_visa_line():
 def test_company_and_title_rules():
     assert flt.employer_title_drop("Georgia Power", "Data Analyst") == "auto-reject employer"
     assert flt.employer_title_drop("U.S. Bank", "Data Analyst") == "auto-reject employer"
-    assert flt.employer_title_drop("Northwell Health", "Data Analyst") == "healthcare employer"
+    assert flt.employer_title_drop("Northwell Health", "Data Analyst") is None
     assert flt.employer_title_drop("Stryker", "Data Analyst") is None
     assert flt.employer_title_drop("Medline", "Data Analyst") is None
     assert flt.employer_title_drop("Amazon", "Data Engineer, New Grad") is None
@@ -72,4 +72,4 @@ def test_boosts():
 
 def test_interns_need_their_description():
     assert flt.employer_title_drop("Live Nation", "Strategy and Analytics Intern") is None
-    assert flt.employer_title_drop("DaVita", "Data Analyst") == "healthcare employer"
+    assert flt.employer_title_drop("DaVita", "Data Analyst") is None

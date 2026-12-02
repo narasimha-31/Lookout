@@ -398,13 +398,6 @@ def html_to_text(raw):
 # employers ruled out whatever the job
 AUTO_REJECT = re.compile(r"southern company|georgia power|alabama power|mississippi power|nicor gas|southern power|powersecure"
                          r"|\bu\.?\s?s\.? bank\b|\bally\b|totalenergies", re.I)
-# hospitals, health systems, insurers and pharmacy chains; device makers and distributors are fine
-HEALTHCARE = re.compile(r"hospital|health ?system|\bhealth\b|healthcare|medical center|\bmedicine\b|\bclinic\b|unitedhealth|optum|\bcvs\b"
-                        r"|aetna|walgreens|corewell|highmark|caresource|intermountain|presbyterian|northwell|mass general|johns hopkins"
-                        r"|md anderson|sloan kettering|\bemory\b|\bhca\b|adventhealth|kaiser|cedars|uchealth|upmc|humana|cigna|elevance"
-                        r"|centene|molina|anthem|blue cross|blue shield|davita|methodist|baptist|memorial|st\.? luke|mercy|children'?s"
-                        r"|baylor scott|ascension|trinity health|providence|sutter|dignity|banner|geisinger|ochsner|atrium|novant"
-                        r"|advocate|sanford|mayo clinic|cleveland clinic|christus|tenet|universal health|lifepoint", re.I)
 BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|bank of america)\b", re.I)
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
@@ -416,9 +409,6 @@ def employer_title_drop(company, title):
     """Why the company or title rules this job out, or None. Needs no description."""
     if AUTO_REJECT.search(company):
         return "auto-reject employer"
-    # medical schools are universities, not hospitals
-    if HEALTHCARE.search(company) and not re.search(r"(college|school) of medicine", company, re.I):
-        return "healthcare employer"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
     # a data role on a tax or credit team is still data work
