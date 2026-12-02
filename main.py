@@ -261,7 +261,7 @@ def run():
         for platform, n in skipped.items():
             subject = f"{platform.title()} is turning Lookout away"
             # once a day is enough to know
-            if not _quietly(mail.alerts, f"subject:({subject})", 1):
+            if not _quietly(mail.sent_lately, f"subject:({subject})"):
                 _quietly(mail.send, mail.notice(subject, f"{n} {platform} boards were skipped this run after repeated 429s. "
                                                          "They are tried again on the next run."))
     if unsent:

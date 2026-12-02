@@ -483,7 +483,7 @@ def test_turned_away_sends_one_email_a_day(world, monkeypatch):
     monkeypatch.setattr(main.db, "companies", lambda: [company(i) for i in range(1, 41)])
     monkeypatch.setattr(main.fetchers, "fetch_list", lambda c, newest=None: (_ for _ in ()).throw(RuntimeError("429 Client Error")))
     told = []
-    monkeypatch.setattr(main.mail, "alerts", lambda q, days=14: told)
+    monkeypatch.setattr(main.mail, "sent_lately", lambda q, days=1: bool(told))
     main.run()
     assert sum("turning Lookout away" in s for s in world["sent"]) == 1
     told.append("sent today")

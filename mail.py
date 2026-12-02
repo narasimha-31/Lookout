@@ -107,6 +107,19 @@ def alerts(query, days=14):
         return bodies
 
 
+def sent_lately(query, days=1):
+    import imaplib
+    with imaplib.IMAP4_SSL("imap.gmail.com") as box:
+        box.login(os.environ["GMAIL_USER"], os.environ["GMAIL_APP_PASSWORD"])
+        # deleted mail is only in the trash
+        for folder in ('"[Gmail]/All Mail"', '"[Gmail]/Trash"'):
+            box.select(folder, readonly=True)
+            _, ids = box.search(None, "X-GM-RAW", f'"{query} newer_than:{days}d"')
+            if ids[0].split():
+                return True
+        return False
+
+
 def reactions(days=30):
     """Job key to +1 for a starred job email, -1 for one in trash. Read-only."""
     found = {}
