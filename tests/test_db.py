@@ -66,3 +66,12 @@ def test_last_id_before_walks_back_by_id(monkeypatch):
     monkeypatch.setattr(db, "http", lambda m, url, **kw: calls.append(kw["params"]) or Resp([{"id": 41}]))
     assert db.last_id_before("2026-11-28T20:00:00") == 41
     assert calls[0]["order"] == "id.desc" and calls[0]["first_seen_at"] == "lt.2026-11-28T20:00:00"
+
+
+def test_vc_check_sees_jobs_sent_from_the_company_board(monkeypatch):
+    calls = []
+    monkeypatch.setenv("SUPABASE_URL", "https://x.supabase.co")
+    monkeypatch.setenv("SUPABASE_KEY", "k")
+    monkeypatch.setattr(db, "http", lambda method, url, **kw: calls.append(kw["params"]) or Resp([{"id": 7}]))
+    assert db.vc_emailed("8970672002")
+    assert calls == [{"select": "id", "emailed": "eq.true", "url": "like.*8970672002*", "limit": "1"}]

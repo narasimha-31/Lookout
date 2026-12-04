@@ -68,6 +68,9 @@ def test_locations():
     assert location_ok("United States - TX - The Woodlands", F)
     assert location_ok("Remote - US", F)
     assert location_ok("Houston Corporate", F)
+    mx = {**F, "locations_allowed": F["locations_allowed"] + ["California", "New Mexico"], "locations_blocked": F["locations_blocked"] + ["Mexico"]}
+    assert not location_ok("Mexicali, Baja California, Mexico", mx)
+    assert location_ok("Albuquerque, New Mexico", mx) and location_ok("San Diego, California", mx)
     assert location_ok("2 Locations", F)
     assert location_ok("", F)
     # a foreign place next to a us one means the role can be filled abroad

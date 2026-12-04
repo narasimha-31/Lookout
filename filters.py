@@ -174,6 +174,10 @@ def _place_ok(place, f):
         return m.group(1) == "US"
     if not _matches(f["locations_blocked"], place):
         return True
+    # "Mexicali, Baja California, Mexico" ends in the country
+    tail = place.split(",")[-1]
+    if _matches(f["locations_blocked"], tail) and not _us_marked(tail, f):
+        return False
     # "Dublin, OH" is ours, but in "Bangalore, IN" or "Toronto, CA" the code is a country, not a state
     return _us_marked(place, {**f, "locations_allowed": [t for t in f["locations_allowed"] if t not in TWIN_CODES]})
 
