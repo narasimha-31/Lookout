@@ -345,34 +345,46 @@ def not_cs(text, title=""):
     return team[0] if team and not DATA_TITLE.search(title) else None
 
 def years_required(text):
-    general, skill = [], []
-    for s in (s for line in _required_lines(text) for s in _sentences(line)):
-        if HISTORY.search(s):
-            continue
-        plain, narrow = [], []
-        for m in YEARS.finditer(s):
-            # "8+ years in consulting" or "5 years working" count without the word experience
-            work = "+" in m.group(0) or re.match(r"\s+(or more\s+)?(working|in|as)\b", s[m.end():], re.I)
-            if "experience" not in s.lower() and not work:
+    # every required line has to be met, so the biggest counts; "or" lines are other ways in
+    groups, joined = [], False
+    for line in _required_lines(text):
+        vals = []
+        for s in _sentences(line):
+            # "Bachelor's Degree = 4 years" turns a degree into years, it is not a bar
+            if HISTORY.search(s) or re.search(r"degree\s*=\s*\d", s, re.I):
                 continue
-            # "5 years preferred" is a wish, not a bar
-            if re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
-                continue
-            nums = [NUMBER_WORDS.get(x.lower()) or int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
-            # the low end of a range is the bar, "3-5 years" takes three
-            n = nums[0]
-            # bigger numbers are company history, like "over 30 years of experience"
-            if n <= 15:
-                (plain if GENERAL.match(s[m.end():]) else narrow).append(n)
-        # "5+ years with a bachelor's (or 3+ with a master's)" is one requirement, the easier path counts
-        if DEGREES.search(s) and len(plain + narrow) > 1:
-            plain, narrow = [min(plain + narrow)], []
-        general += plain
-        skill += narrow
-    # skill lines only matter when there is no plain requirement, then the first one is the main one
-    if general:
-        return min(general)
-    return skill[0] if skill else None
+            found = []
+            for m in YEARS.finditer(s):
+                # "8+ years in consulting" or "5 years working" count without the word experience
+                work = "+" in m.group(0) or re.match(r"\s+(or more\s+)?(working|in|as)\b", s[m.end():], re.I)
+                if "experience" not in s.lower() and not work:
+                    continue
+                # "5 years preferred" is a wish, not a bar
+                if re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
+                    continue
+                nums = [NUMBER_WORDS.get(x.lower()) or int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
+                # the low end of a range is the bar, "3-5 years" takes three
+                # bigger numbers are company history, like "over 30 years of experience"
+                if nums[0] <= 15:
+                    found.append(nums[0])
+            # "5+ years with a bachelor's (or 3+ with a master's)" is one requirement, the easier path counts
+            if DEGREES.search(s) and len(found) > 1:
+                found = [min(found)]
+            vals += found
+        alt = re.match(r"or\b", line, re.I) or (groups and LEVEL_LINE.search(line) and LEVEL_LINE.search(groups[-1][1]))
+        if vals:
+            # "plus 3 years. Or, advanced degree with 1 year" on one line
+            v = min(vals) if DEGREES.search(line) and re.search(r"\bor\b", line, re.I) else max(vals)
+            if (joined or alt) and groups:
+                groups[-1][0].append(v)
+            else:
+                groups.append(([v], line))
+        joined = bool(re.search(r"\bor\s*$", line, re.I)) or (joined and not vals)
+    return max(min(g) for g, _ in groups) if groups else None
+
+
+# "the senior analyst level requires 5-8 years" sits beside the lower level
+LEVEL_LINE = re.compile(r"\blevel\b.{0,40}\brequires\b", re.I)
 
 
 def pay(text):
@@ -388,6 +400,26 @@ def pay(text):
         if hourly or amount >= 1000 or re.search(r"\d\s*[kK]", m.group(0)):
             return m.group(0).strip()
     return None
+
+
+# a posted floor above this is past entry level
+PAY_MAX = 130_000
+
+
+def pay_floor(text):
+    """The lowest posted pay as a yearly amount, or None."""
+    p = pay(text)
+    if not p:
+        return None
+    low = re.split(r"\s*(?:-|–|\bto\b)\s*", p)[0]
+    n = float(re.sub(r"[^\d.]", "", low).rstrip(".") or 0)
+    # "$120-150k" puts the k only on the top end
+    if re.search(r"\d\s*[kK]", low) or (n < 1000 and re.search(r"[kK]$", p)):
+        n *= 1000
+    # hourly
+    if n < 1000:
+        n *= 2080
+    return n
 
 
 def html_to_text(raw):

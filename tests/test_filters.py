@@ -1,4 +1,4 @@
-from filters import (software_required, abroad, dealbreakers, html_to_text, location_ok, years_required, pay, skills_ok, student_only,
+from filters import (software_required, abroad, dealbreakers, html_to_text, location_ok, years_required, pay, pay_floor, skills_ok, student_only,
                      title_maybe, title_ok, title_wide)
 
 F = {
@@ -210,7 +210,20 @@ def test_min_years():
            "- 2+ years of experience with big data processing\n- 1+ years of experience with cloud tools\n"
            "- Proven ability to collaborate across teamsPreferred Qualifications:\n- 4+ years of experience in software engineering")
     assert years_required(uhg) == 2
-    assert years_required("- 5+ years of healthcare domain experience\n- 3+ years of relevant experience") == 3
+    # every required line has to be met
+    assert years_required("- 5+ years of healthcare domain experience\n- 3+ years of relevant experience") == 5
+    tmobile = ("- Bachelor's degree in statistics or computer science, plus 3 years of related work experience. "
+               "Or, Advanced degree with 1 year of related work experience.\n"
+               "- 4-7 years related analyst work experience in settlements, financial analysis, or partner management.")
+    assert years_required(tmobile) == 4
+    geisinger = ("*Relevant experience may be a combination of related work experience and degree obtained "
+                 "(Associate's Degree = 2 years; Bachelor's Degree = 4 years; Master's Degree = 6 years).\n"
+                 "Experience:\nMinimum of 4 years-Relevant experience* (Required)")
+    assert years_required(geisinger) == 4
+    assert years_required("- Bachelor's degree AND 2+ years of related experience [Required] OR\n"
+                          "- Associate degree AND 4+ years of related experience [Required]") == 2
+    assert years_required("- At least 3 year of experience in implementing Oracle PPM cloud modules OR\n"
+                          "- At least 5 years of experience in implementing Oracle E-Business Suite modules") == 3
     assert years_required("Bachelor's degree and 4 years of experience, or Master's degree and 2 years of experience") == 2
     assert years_required("Bachelor's Degree with 5+ years (or Master's with 3+ years, or equivalent 8+ years) of "
                           "professional experience in data analysis.") == 3
@@ -234,6 +247,15 @@ def test_pay():
     assert pay("Sign-on bonus $5,000. Salary range $68,000 to $90,000") == "$68,000 to $90,000"
     assert pay("Corebridge matches donations to tax-exempt organizations 1:1, up to $5,000.") is None
     assert pay("The anticipated salary range is $115, 000 to $120, 000 at the start.") == "$115, 000 to $120, 000"
+
+
+def test_pay_floor():
+    assert pay_floor("Pay range: $173,000.00 to $242,500.00") == 173000
+    assert pay_floor("Salary: $70,000 - $85,000 per year") == 70000
+    assert pay_floor("Pay $25.50 to $31 hourly") == 25.5 * 2080
+    assert pay_floor("Base pay $120-150k") == 120000
+    assert pay_floor("$140K - $160K") == 140000
+    assert pay_floor("Competitive pay") is None
 
 
 def test_html_to_text():
