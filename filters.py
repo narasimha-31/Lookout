@@ -35,7 +35,8 @@ WORK = ["business intelligence", "analytics",
 # data tools from the resume
 SKILLS = ["sql", "python", "power bi", "power query", "dax", "tableau", "looker", "snowflake", "etl", "pandas", "postgresql",
           "sql server", "bigquery", "airflow", "dbt", "kafka", "gis", "esri", "qgis", "postgis", "arcgis", "databricks",
-          "alteryx", "spark", "pyspark", "redshift", "azure data factory", "synapse", "mysql", "qlik", "ssrs", "ssis",
+          # "employees spark the innovation" is not the tool
+          "alteryx", "(?-i:Spark)", "pyspark", "redshift", "azure data factory", "synapse", "mysql", "qlik", "ssrs", "ssis",
           "spotfire", "aws", "azure", "gcp", "google cloud"]
 # a bare "R" is too common a letter, only clear uses count
 R_TOOL = re.compile(r"\bRStudio\b|\bR (programming|language|studio)\b|(?<![\w&-])R\s*/|/\s*R(?![\w&'-])")
@@ -326,7 +327,7 @@ FINANCE_TEAM = re.compile(r"\b(work|sit|be) (in|on|within)\b.{0,25}?\b(model ris
                           r"|treasury|accounting|investment operations|tax|audit) (function|team|group|department)"
                           r"|\bjoin (our|the)\b.{0,25}?\b(model risk management|fp&a|treasury|accounting|investment operations|tax|audit) (function|team|group)", re.I)
 DATA_TOOLS = re.compile(r"\bsql\b|python|power bi|tableau|looker|\bbi\b|business intelligence|data pipelines?|\betl\b|\bdbt\b|snowflake"
-                        r"|databricks|spark|pandas", re.I)
+                        r"|databricks|(?-i:Spark)|pandas", re.I)
 DATA_TITLE = re.compile(r"\bdata\b|automation|\bbi\b|business intelligence|analytics|engineer|developer|\bsystems?\b", re.I)
 
 
@@ -453,7 +454,7 @@ def employer_title_drop(company, title):
     return f"title word: {words[0]}" if words else None
 
 
-TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|spark|etl|alteryx"
+TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|(?-i:Spark)|etl|alteryx"
                            r"|qlik|bigquery|redshift|pandas|sas|stata|matlab|vba|javascript|java|c\+\+|c#|scala|arcgis|gis)\b", re.I)
 NO_SPONSOR = re.compile(r"time-limited visa status|will not seek to sponsor|will not sponsor at any time|unable to sponsor"
                         r"|must not require sponsorship now or in the future|export licens\w* approval", re.I)

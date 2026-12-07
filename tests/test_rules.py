@@ -51,6 +51,12 @@ def test_description_rules():
     base = "Requirements\n- 2+ years with SQL and Python\n"
     assert flt.jd_drop("Analyst", "", base) is None
     assert flt.jd_drop("Analyst", "", "Requirements\n- Advanced Excel and SAP\n") == "no technical skill"
+    # athenahealth: "our employees spark the innovation"
+    athena = "Our employees spark the innovation.\nRequirements\n- 2-4 years of customer service experience\n"
+    assert flt.jd_drop("Live Operator Analyst", "", athena) == "no technical skill"
+    assert not flt.skills_ok(athena) and not flt.DATA_TOOLS.search(athena)
+    assert flt.jd_drop("Analyst", "", "Requirements\n- Spark and Databricks\n") is None
+    assert flt.skills_ok("Apache Spark") and flt.skills_ok("PySpark jobs")
     assert flt.jd_drop("Analyst", "", base + "Must reside in Ohio.").startswith("state residency")
     assert flt.jd_drop("Analyst", "", base + "Must reside in Texas.") is None
     assert flt.jd_drop("Analyst", "REMOTE-California", base).startswith("state residency")
