@@ -33,6 +33,7 @@ def world(monkeypatch):
         r["title"] == t and r["location"] == loc for r in w["saved"]))
     monkeypatch.setattr(main.db, "emailed_like", lambda cid, part: any(
         r["emailed"] and part in r["external_job_id"] for r in w["saved"]))
+    monkeypatch.setattr(main.db, "sent_links", lambda t: [{"url": r["url"], "company_id": r["company_id"]} for r in w["saved"] if r["emailed"] and r["title"] == t])
     monkeypatch.setattr(main.db, "all_health", lambda: {k: dict(v) for k, v in w["health"].items()})
     monkeypatch.setattr(main.db, "save_health", lambda rows: [w["health"].__setitem__(r["company_id"], r) for r in rows])
     monkeypatch.setattr(main.db, "filters", lambda: w.get("filters", F))
@@ -518,6 +519,26 @@ def test_same_startup_job_from_two_vc_boards_sends_once(world, monkeypatch):
     assert main.check({**company(), "name": "Khosla Ventures portfolio", "platform": "getro"}, F)[0] == 1
     world["jobs"] = [Job("2", "Analytics Engineer", "Palo Alto, CA", link + "?utm_source=jobs.firstround.com", {}, "Parallel Web Systems")]
     assert main.check({**company(), "id": 2, "name": "First Round portfolio", "platform": "consider"}, F)[0] == 0
+
+
+def test_same_posting_on_two_boards_sends_once(world):
+    main.SENT.clear()
+    world["jobs"] = [Job("1", "Supply Chain Associate", "Durham, NC", "https://careers.dukehealth.org/us/en/job/276926")]
+    assert main.check(company(), F)[0] == 1
+    world["jobs"] = [Job("2", "Supply Chain Associate", "", "https://career4.successfactors.com/career?company=duke&career_job_req_id=276926&x=1")]
+    assert main.check(company(2), F)[0] == 0
+    assert world["saved"][-1]["drop_reason"] == "already sent from another board"
+    world["jobs"] = [Job("3", "Data Analyst", "Austin, TX", "https://careers.kula.ai/invoca/54655")]
+    assert main.check(company(3), F)[0] == 1
+    world["jobs"] = [Job("4", "Data Analyst", "Austin, TX", "https://careers.kula.ai/invoca/54655")]
+    assert main.check(company(4), F)[0] == 0
+    # same number, different title is a different job
+    world["jobs"] = [Job("5", "Business Analyst", "Austin, TX", "https://other.example/job/276926")]
+    assert main.check(company(5), F)[0] == 1
+    # one company's links share a code, two postings with one title both go out
+    world["jobs"] = [Job("6", "Planning Analyst", "Austin, TX", "https://sf.example/career?company=C0003043182P&req=9215"),
+                     Job("7", "Planning Analyst", "Austin, TX", "https://sf.example/career?company=C0003043182P&req=9217")]
+    assert main.check(company(6), F)[0] == 2
 
 
 def test_rule_drops_keep_their_reason(world):

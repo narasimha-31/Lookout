@@ -44,6 +44,26 @@ def _row(company, job, emailed=False, repost=False, description=None, score=None
 VC = ("consider", "getro")
 # vc boards share startups, one posting shows up on several; ids sent this run, the database covers earlier runs
 VC_SENT, VC_LOCK = set(), Lock()
+# one employer can list the same posting on two boards, same title and number in the link
+SENT = {}
+
+
+def _numbers(url):
+    return set(re.findall(r"\d{5,}", url))
+
+
+def _sent_elsewhere(cid, title, url):
+    # a company's own links share codes, so only other companies count
+    nums = _numbers(url)
+    if not nums:
+        return False
+    with VC_LOCK:
+        if any(SENT.get((title, n), cid) != cid for n in nums):
+            return True
+        if any(nums & _numbers(r["url"]) for r in db.sent_links(title) if r["company_id"] != cid):
+            return True
+        SENT.update({(title, n): cid for n in nums})
+    return False
 
 
 def _ats_id(url):
@@ -149,6 +169,9 @@ def check(company, f, before=None, model=None, save=None, deep=False):
                 VC_SENT.add(ats)
         if dup:
             save([_row(company, job, reason="already sent from another vc board")])
+            continue
+        if _sent_elsewhere(company["id"], job.title, job.url):
+            save([_row(company, job, reason="already sent from another board")])
             continue
         repost = db.is_repost(company["id"], job.title[:300], job.location[:500])
         flags = [f"asks for {years} years" if years is not None else "no experience mentioned"]

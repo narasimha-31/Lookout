@@ -119,6 +119,11 @@ def emailed_like(company_id, part):
     return bool(rows)
 
 
+def sent_links(title):
+    return http("GET", _url("seen_jobs"), headers=_headers(), params={
+        "select": "url,company_id", "emailed": "eq.true", "title": f"eq.{title}"}).json()
+
+
 def vc_emailed(ats_id):
     # the posting id sits in the apply link on the company's own board and on every vc board
     rows = http("GET", _url("seen_jobs"), headers=_headers(), params={
