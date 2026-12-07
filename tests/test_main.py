@@ -541,6 +541,14 @@ def test_same_posting_on_two_boards_sends_once(world):
     assert main.check(company(6), F)[0] == 2
 
 
+def test_pay_floor_above_level_drops(world):
+    world["jobs"] = [job(1), job(2)]
+    world["jd"] = {"1": "<p>Requirements: SQL. Pay range: $173,000.00 to $242,500.00</p>",
+                   "2": "<p>Requirements: SQL. Pay range: $86,480 - $156,055. Raised $5,000,000 in funding</p>"}
+    assert main.check(company(), F)[0] == 1
+    assert [r["drop_reason"] for r in world["saved"] if r["external_job_id"] == "1"] == ["pay starts at $173,000.00 to $242,500.00"]
+
+
 def test_rule_drops_keep_their_reason(world):
     world["jobs"] = [Job("1", "Lead Data Analyst", "Austin, TX", "https://x/1")]
     main.check(company(), F)

@@ -89,6 +89,8 @@ def _why(company, job, text, years, f):
         lambda: not flt.location_ok(job.location, f) and "location",
         lambda: flt.abroad(job.location, text if job.location else f"{job.title}\n{text}", f) and "outside the us",
         lambda: years is not None and years > flt.max_years(job.title) and f"asks {years} years",
+        # a million or more is funding or revenue, not pay
+        lambda: flt.PAY_MAX < (flt.pay_floor(text) or 0) < 1_000_000 and f"pay starts at {flt.pay(text)}",
     ]
     return next((r for r in (c() for c in checks) if r), None)
 
