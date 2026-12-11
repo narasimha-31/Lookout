@@ -455,7 +455,8 @@ def employer_title_drop(company, title):
 
 
 TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|(?-i:Spark)|etl|alteryx"
-                           r"|qlik|bigquery|redshift|pandas|sas|stata|matlab|vba|javascript|java|c\+\+|c#|scala|arcgis|gis)\b", re.I)
+                           r"|qlik|bigquery|redshift|pandas|sas|stata|matlab|vba|javascript|java|c\+\+|c#|scala|arcgis|gis"
+                           r"|visualization tools?|data visualization)\b", re.I)
 NO_SPONSOR = re.compile(r"time-limited visa status|will not seek to sponsor|will not sponsor at any time|unable to sponsor"
                         r"|must not require sponsorship now or in the future|export licens\w* approval", re.I)
 STATES = ("alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois|indiana|iowa"

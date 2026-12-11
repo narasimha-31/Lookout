@@ -56,6 +56,9 @@ def test_description_rules():
     assert flt.jd_drop("Live Operator Analyst", "", athena) == "no technical skill"
     assert not flt.skills_ok(athena) and not flt.DATA_TOOLS.search(athena)
     assert flt.jd_drop("Analyst", "", "Requirements\n- Spark and Databricks\n") is None
+    # robert half: "proficiency with visualization tools"
+    assert flt.jd_drop("Data Analyst", "", "Qualifications\n- Proficiency with visualization tools, spreadsheets\n") is None
+    assert flt.jd_drop("Data Analyst", "", "Qualifications\n- Experience in data visualization\n") is None
     assert flt.skills_ok("Apache Spark") and flt.skills_ok("PySpark jobs")
     assert flt.jd_drop("Analyst", "", base + "Must reside in Ohio.").startswith("state residency")
     assert flt.jd_drop("Analyst", "", base + "Must reside in Texas.") is None
