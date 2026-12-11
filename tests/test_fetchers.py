@@ -498,6 +498,21 @@ def test_sitemap_staffing_boards(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"sitemap-jobs": Resp(text=rs)}, []))
     jobs = fetchers.fetch_list({"platform": "sitemap", "board": "r.com/sitemaps/us/sitemap-jobs.xml", "overrides": {"place_after": "_"}})
     assert [j.title for j in jobs] == ["data analyst"]
+    # robert half: the posting code ends in letters, the title sits before it
+    rh = "<urlset><url><loc>https://h.com/us/en/job/brea-ca/data-analyst/00750-0013547113-usen</loc><lastmod>2026-12-11</lastmod></url></urlset>"
+    monkeypatch.setattr(fetchers, "http", fake_http({"details-sitemap": Resp(text=rh)}, []))
+    assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "h.com/job-details-sitemap.xml"})] == ["data analyst"]
+
+
+def test_robert_half_detail_from_page_data(monkeypatch):
+    page = (r"var x = '\x22jobs\x22:[{\x22unique_job_number\x22:\x2200720-1-usen\x22,\x22jobtitle\x22:\x22Data Analyst\x22,"
+            r"\x22description\x22:\x22<p>Build dashboards<\/p>\x22,\x22skills\x22:\x22<p>2 years SQL<\/p>\x22,"
+            r"\x22city\x22:\x22Stamford\x22,\x22stateprovince\x22:\x22CT\x22}]';")
+    monkeypatch.setattr(fetchers, "http", fake_http({"/job/": Resp(text=page)}, []))
+    j = Job("u", "data analyst", "", "https://h.com/us/en/job/stamford-ct/data-analyst/00720-1-usen")
+    d = fetchers.fetch_detail({"platform": "sitemap"}, j)
+    assert d == "<p>Build dashboards</p><p>2 years SQL</p>"
+    assert (j.title, j.location) == ("Data Analyst", "Stamford, CT")
 
 
 def test_rss_feed_at_sitemap(monkeypatch):

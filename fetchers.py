@@ -538,7 +538,9 @@ def _sitemap_list(c):
     for url, _ in urls[:int(min(_cap(c), len(urls)))]:
         # the title is the last part with letters, ".../job/plymouth/data-analyst/34088/1027..." included,
         # skipping a trailing place like ".../job/pharmacy-tech/sarasota-fl/2528697/"
-        parts = [p for p in reversed(url.rstrip("/").split("/")[3:]) if re.search(r"[a-z]", p, re.I) and p.lower() not in ("job", "jobs")]
+        parts = [p for p in reversed(url.rstrip("/").split("/")[3:]) if re.search(r"[a-z]", p, re.I) and p.lower() not in ("job", "jobs")
+                 # robert half codes like "00750-0013547113-usen"
+                 and not re.fullmatch(r"[\d-]+[a-z]{0,4}", p, re.I)]
         parts = [p for p in parts if not GUID.fullmatch(p)] or parts
         slug = next((p for p in parts if not STATE_END.search(p)), parts[0] if parts else "")
         sep = (c.get("overrides") or {}).get("place_after")
@@ -593,6 +595,15 @@ def _sitemap_detail(c, job, headers=None, params=None):
                 job.title = html.unescape(html.unescape(item.get("title") or job.title))
                 job.location = ", ".join(x for x in (place.get("addressLocality"), place.get("addressRegion")) if x) or job.location
                 return html.unescape(item.get("description") or "")
+    # robert half keeps the posting in escaped page data
+    data = re.search(r"\\x22jobs\\x22:\[\{(.*?)\}\]", page, re.S)
+    if data:
+        unesc = lambda s: re.sub(r"\\x([0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})|\\(/)",
+                                 lambda m: m[3] or chr(int(m[1] or m[2], 16)), s)
+        fields = dict(re.findall(r'"(\w+)":"((?:[^"\\]|\\.)*)"', unesc(data[1])))
+        job.title = unesc(fields.get("jobtitle") or job.title)
+        job.location = ", ".join(x for x in (fields.get("city"), fields.get("stateprovince")) if x) or job.location
+        return unesc(fields.get("description", "") + fields.get("skills", ""))
     # successfactors career sites only have it in the page, with the place in labelled fields after the description
     fields = re.findall(r'joblayouttoken-label"[^>]*>\s*([^<]*?):?\s*</span>\s*<span[^>]*>\s*([^<]*?)\s*</span>', page)
     place = [html.unescape(v) for k, v in fields if re.search(r"city|state|country|location", k, re.I) and re.search(r"[a-z]", v, re.I)]
