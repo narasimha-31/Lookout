@@ -482,6 +482,24 @@ def test_wpgh(monkeypatch):
     assert fetchers.fetch_detail(c, jobs[0]) == "<p>Do policy</p></div>"
 
 
+def test_sitemap_staffing_boards(monkeypatch):
+    # teksystems: numbered sitemaps, one regen date for all, newest by posting number
+    index = ("<sitemapindex><sitemap><loc>https://t.com/us/en/sitemap1.xml</loc></sitemap>"
+             "<sitemap><loc>https://t.com/us/en/sitemap2.xml</loc></sitemap></sitemapindex>")
+    one = ("<urlset><url><loc>https://t.com/us/en/job/JP-006421894/Data-Analyst</loc><lastmod>2026-12-11T14:51:09+00:00</lastmod></url>"
+           "<url><loc>https://t.com/us/en/job/JP-006441200/Power-BI-Developer</loc><lastmod>2026-12-11T14:51:09+00:00</lastmod></url></urlset>")
+    two = "<urlset><url><loc>https://t.com/us/en/job/JP-006433205/SQL-Analyst</loc><lastmod>2026-12-11T14:51:09+00:00</lastmod></url></urlset>"
+    monkeypatch.setattr(fetchers, "http", fake_http({"sitemap_index": Resp(text=index), "sitemap1": Resp(text=one), "sitemap2": Resp(text=two)}, []))
+    jobs = fetchers.fetch_list({"platform": "sitemap", "board": "t.com/us/en/sitemap_index.xml"})
+    assert [j.title for j in jobs] == ["Power BI Developer", "SQL Analyst", "Data Analyst"]
+    # randstad: /jobs/<n>/ links with the city after an underscore
+    rs = ("<urlset><url><loc>https://r.com/jobs/308/ab_5207907/data-analyst_san-antonio/</loc><lastmod>2026-12-11</lastmod></url>"
+          "<url><loc>https://r.com/jobs/q-data-analyst/</loc></url></urlset>")
+    monkeypatch.setattr(fetchers, "http", fake_http({"sitemap-jobs": Resp(text=rs)}, []))
+    jobs = fetchers.fetch_list({"platform": "sitemap", "board": "r.com/sitemaps/us/sitemap-jobs.xml", "overrides": {"place_after": "_"}})
+    assert [j.title for j in jobs] == ["data analyst"]
+
+
 def test_rss_feed_at_sitemap(monkeypatch):
     calls = []
     monkeypatch.setattr(fetchers, "http", fake_http({

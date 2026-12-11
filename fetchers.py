@@ -521,14 +521,19 @@ GUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 def _sitemap_list(c):
     # some staffing sites only publish their jobs in a sitemap; the url slug stands in for the title
     index = http("GET", f"https://{c['board']}").text
-    maps = [u for u in re.findall(r"<sitemap>\s*<loc>(.*?)</loc>", index) if "job" in u] or [f"https://{c['board']}"]
+    listed = re.findall(r"<sitemap>\s*<loc>(.*?)</loc>", index)
+    # teksystems numbers its sitemaps with no "job" in the name
+    maps = [u for u in listed if "job" in u] or listed or [f"https://{c['board']}"]
     urls = []
     for m in maps:
         page = index if m == f"https://{c['board']}" else http("GET", m).text
         urls += re.findall(r"<url>\s*<loc>(.*?)</loc>(?:(?:(?!</url>).)*?<lastmod>(.*?)</lastmod>)?", page, re.S)
     # a group-wide sitemap keeps each company under its own path
     path = (c.get("overrides") or {}).get("sitemap_path", "")
-    urls = sorted({u: d for u, d in urls if ("/job/" in u or "/jobdetails/" in u) and path in u}.items(), key=lambda x: x[1], reverse=True)
+    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/jobs/\d+/", u) and path in u}
+    # many share one regen date, the posting number breaks the tie
+    num = lambda u: max(map(int, re.findall(r"\d{5,}", u)), default=0)
+    urls = sorted(keep.items(), key=lambda x: (x[1], num(x[0])), reverse=True)
     jobs = []
     for url, _ in urls[:int(min(_cap(c), len(urls)))]:
         # the title is the last part with letters, ".../job/plymouth/data-analyst/34088/1027..." included,
@@ -536,6 +541,9 @@ def _sitemap_list(c):
         parts = [p for p in reversed(url.rstrip("/").split("/")[3:]) if re.search(r"[a-z]", p, re.I) and p.lower() not in ("job", "jobs")]
         parts = [p for p in parts if not GUID.fullmatch(p)] or parts
         slug = next((p for p in parts if not STATE_END.search(p)), parts[0] if parts else "")
+        sep = (c.get("overrides") or {}).get("place_after")
+        # randstad puts the city after the title, "data-analyst_san-antonio"
+        slug = slug.split(sep)[0] if sep else slug
         title = html.unescape(unquote(re.sub(r"^\d+-", "", slug)))
         # successfactors slugs end in the state, often with a zip, "HOUSTON-Trading-Analyst-TX-77056"
         place = re.search(r"-([A-Z]{2})(?:-\d{5})?$", title)
