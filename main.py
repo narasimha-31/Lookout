@@ -172,6 +172,11 @@ def check(company, f, before=None, model=None, save=None, deep=False):
         if dup:
             save([_row(company, job, reason="already sent from another vc board")])
             continue
+        # vc boards relist big employers under a bought startup's name, visa jobs as "pismo"
+        before = company["platform"] in VC and db.judged(job.url, company["id"])
+        if before:
+            save([_row(company, job, reason=f"judged on another board: {before}"[:300])])
+            continue
         if _sent_elsewhere(company["id"], job.title, job.url):
             save([_row(company, job, reason="already sent from another board")])
             continue

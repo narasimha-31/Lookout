@@ -33,6 +33,8 @@ def world(monkeypatch):
         r["title"] == t and r["location"] == loc for r in w["saved"]))
     monkeypatch.setattr(main.db, "emailed_like", lambda cid, part: any(
         r["emailed"] and part in r["external_job_id"] for r in w["saved"]))
+    monkeypatch.setattr(main.db, "judged", lambda url, cid: next(
+        (r.get("drop_reason") or "title or place" for r in w["saved"] if r["url"] == url and r["company_id"] != cid and not r["emailed"]), None))
     monkeypatch.setattr(main.db, "sent_links", lambda t: [{"url": r["url"], "company_id": r["company_id"]} for r in w["saved"] if r["emailed"] and r["title"] == t])
     monkeypatch.setattr(main.db, "all_health", lambda: {k: dict(v) for k, v in w["health"].items()})
     monkeypatch.setattr(main.db, "save_health", lambda rows: [w["health"].__setitem__(r["company_id"], r) for r in rows])
@@ -539,6 +541,17 @@ def test_same_posting_on_two_boards_sends_once(world):
     world["jobs"] = [Job("6", "Planning Analyst", "Austin, TX", "https://sf.example/career?company=C0003043182P&req=9215"),
                      Job("7", "Planning Analyst", "Austin, TX", "https://sf.example/career?company=C0003043182P&req=9217")]
     assert main.check(company(6), F)[0] == 2
+
+
+def test_vc_copy_of_a_job_the_company_board_dropped_is_skipped(world, monkeypatch):
+    monkeypatch.setattr(main.db, "vc_emailed", lambda ats: False)
+    main.VC_SENT.clear()
+    link = "https://visa.wd5.myworkdayjobs.com/Visa/job/US---Austin-TX/Product-Analyst_REF091151W"
+    world["saved"].append({"company_id": 176, "external_job_id": "/job/x", "title": "Product Analyst", "location": "Austin, TX",
+                           "url": link, "emailed": False, "drop_reason": "big brand, not early career"})
+    world["jobs"] = [Job("p:1", "Product Analyst", "Austin, TX", link, {}, "Pismo")]
+    assert main.check({**company(), "name": "Accel portfolio", "platform": "consider"}, F)[0] == 0
+    assert world["saved"][-1]["drop_reason"] == "judged on another board: big brand, not early career"
 
 
 def test_pay_floor_above_level_drops(world):

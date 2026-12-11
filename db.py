@@ -119,6 +119,13 @@ def emailed_like(company_id, part):
     return bool(rows)
 
 
+def judged(url, company_id):
+    """Why another board already passed on this exact posting, or None."""
+    rows = http("GET", _url("seen_jobs"), headers=_headers(), params={
+        "select": "drop_reason", "url": f"eq.{url}", "emailed": "eq.false", "company_id": f"neq.{company_id}", "limit": "1"}).json()
+    return (rows[0]["drop_reason"] or "title or place") if rows else None
+
+
 def sent_links(title):
     return http("GET", _url("seen_jobs"), headers=_headers(), params={
         "select": "url,company_id", "emailed": "eq.true", "title": f"eq.{title}"}).json()
