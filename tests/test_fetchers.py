@@ -161,6 +161,12 @@ def test_consider_years_from_field():
     assert fetchers.fetch_detail({"platform": "consider"}, j) == "<p>Minimum 2 years of experience</p>"
 
 
+def test_apply_link_on_own_domain_reads_greenhouse(monkeypatch):
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"boards/coreweave/jobs/4735126006": Resp({"content": "&lt;p&gt;7+ years&lt;/p&gt;"})}, calls))
+    assert "7+ years" in fetchers.from_apply_link("https://coreweave.com/careers/job?gh_jid=4735126006&board=coreweave")
+
+
 def test_eightfold_asks_for_us_and_pages(monkeypatch):
     calls = []
 

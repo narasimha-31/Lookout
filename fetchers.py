@@ -302,6 +302,11 @@ def from_apply_link(url):
         m = re.search(r"greenhouse\.io/(?:embed/job_app\?for=)?([\w-]+)/jobs/(\d+)", url)
         if m:
             return _greenhouse_detail({"board": m[1]}, Job(m[2], "", "", url))
+        # greenhouse on the company's own site, "coreweave.com/careers/job?gh_jid=1&board=coreweave"
+        m = re.search(r"[?&]gh_jid=(\d+)", url)
+        board = re.search(r"[?&]board=([\w-]+)", url)
+        if m and board:
+            return _greenhouse_detail({"board": board[1]}, Job(m[1], "", "", url))
         m = re.search(r"jobs\.lever\.co/([\w-]+)/([0-9a-f-]{36})", url)
         if m:
             p = http("GET", f"https://api.lever.co/v0/postings/{m[1]}/{m[2]}").json()

@@ -210,6 +210,7 @@ def test_min_years():
            "- 2+ years of experience with big data processing\n- 1+ years of experience with cloud tools\n"
            "- Proven ability to collaborate across teamsPreferred Qualifications:\n- 4+ years of experience in software engineering")
     assert years_required(uhg) == 2
+    assert years_required("[7+] years in revenue operations, sales operations, deal desk") == 7
     # every required line has to be met
     assert years_required("- 5+ years of healthcare domain experience\n- 3+ years of relevant experience") == 5
     tmobile = ("- Bachelor's degree in statistics or computer science, plus 3 years of related work experience. "

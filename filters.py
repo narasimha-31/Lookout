@@ -3,7 +3,7 @@ import re
 
 NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
                 "nine": 9, "ten": 10}
-YEARS = re.compile(r"(?<![\d.])(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\s*(?:\(\d{1,2}\)\s*)?"
+YEARS = re.compile(r"(?<![\d.])(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\]?\s*(?:\(\d{1,2}\)\s*)?"
                    r"(?:(?:-|–|to)\s*(?:\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\s*)?"
                    r"(?:(?:or more|or greater|plus)\s+)?(?:(?:years?|yrs?)\b|(?=\s+of\s+experience))", re.I)
 # "$115, 000" shows up with a stray space after the comma
