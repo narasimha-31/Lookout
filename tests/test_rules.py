@@ -82,3 +82,15 @@ def test_boosts():
 def test_interns_need_their_description():
     assert flt.employer_title_drop("Live Nation", "Strategy and Analytics Intern") is None
     assert flt.employer_title_drop("DaVita", "Data Analyst") is None
+
+
+def test_contract_roles():
+    assert flt.contract("Data Analyst (Contract)", "")
+    assert flt.contract("Data Analyst", "Duration: 6-12 months to start")
+    assert flt.contract("BI Developer", "Pay Range: $18 to $20 p/h on w-2")
+    assert flt.contract("Data Analyst", "This is a 6 month contract to hire role.")
+    assert flt.contract("Data Analyst", "Employment Type: Contract")
+    assert flt.contract("Data Analyst", "Temporary assignment through March")
+    assert not flt.contract("Data Analyst", "Manage vendor contracts and contract renewals.")
+    assert not flt.contract("Payroll Analyst", "Process W-2 forms each year.")
+    assert not flt.contract("Data Analyst", "Full-time. Our contractors and employees love it here.")

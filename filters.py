@@ -510,5 +510,17 @@ def sponsor_friendly(company, text):
     return bool(SPONSOR_OK.search(text or "") or UNIVERSITY.search(company))
 
 
+CONTRACT_TITLE = re.compile(r"\b(contract|contractor|temp|temporary|c2h)\b", re.I)
+CONTRACT_TEXT = re.compile(
+    r"\bcontract[- ]to[- ](hire|perm)|\bc2h\b|\bc2c\b|\bcorp[- ]to[- ]corp\b|\bon (a )?w-?2\b|\bw-?2 only\b"
+    r"|\bduration\s*:|\b(employment|job|position|assignment)\s+type\s*:?\s*(contract|temporary|temp)\b"
+    r"|\b\d{1,2}\+?\s*(-\s*\d{1,2}\s*)?(month|mo)s?\b.{0,20}\b(contract|assignment|engagement)\b"
+    r"|\b(contract|temporary|temp)\s+(role|position|assignment|opportunity|job)\b", re.I)
+
+
+def contract(title, text):
+    return bool(CONTRACT_TITLE.search(title or "") or CONTRACT_TEXT.search(text or ""))
+
+
 def fit_boost(company, location):
     return bool(re.search(r"\b(TX|Texas)\b", location or "") or ENERGY.search(company))

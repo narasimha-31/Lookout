@@ -591,3 +591,10 @@ def test_intern_title_drops_only_without_description(world):
     world["jd"] = {"1": "", "2": "<p>Requirements: SQL and Python. Open to recent graduates.</p>"}
     assert main.check(company(), F)[0] == 1
     assert [r["drop_reason"] for r in world["saved"] if r["external_job_id"] == "1"] == ["intern title with no description"]
+
+
+def test_contract_role_is_tagged_in_subject(world):
+    world["jobs"] = [job(1)]
+    world["jd"] = {"1": "Duration: 6 months\nRequirements\n- 2+ years with SQL and Python\n"}
+    main.check(company(), F)
+    assert world["sent"] == ["[CONTRACT] New role at Acme: Data Analyst, Houston, TX"]

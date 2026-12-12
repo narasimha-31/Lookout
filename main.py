@@ -186,7 +186,8 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             flags.append("possible repost")
         if not text:
             flags.append("no description on this board, check sponsorship on the posting")
-        tags = (["NO JD"] if not text else []) + (["SPONSOR-FRIENDLY"] if flt.sponsor_friendly(name, text) else [])
+        tags = (["NO JD"] if not text else []) + (["CONTRACT"] if flt.contract(job.title, text) else []) + (
+            ["SPONSOR-FRIENDLY"] if flt.sponsor_friendly(name, text) else [])
         label = f"{job.company} (via {company['name']})" if job.company else company["name"]
         first_seen = datetime.now(ZoneInfo("America/Chicago")).strftime("%b %d, %I:%M %p CT")
         score = fit.score(model, job.title, text)
