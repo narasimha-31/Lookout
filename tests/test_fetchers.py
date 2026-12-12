@@ -521,6 +521,25 @@ def test_robert_half_detail_from_page_data(monkeypatch):
     assert (j.title, j.location) == ("Data Analyst", "Stamford, CT")
 
 
+def test_staffing_details_without_usable_job_data(monkeypatch):
+    # experis leaves the structured address as a template
+    ex = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Data Analyst","description":"SQL",'
+          '"jobLocation":{"address":{"addressLocality":"[addressLocality]","addressRegion":"[addressRegion]"}}}</script>'
+          '<script>{"jobLocation":"Forest City, IA","lattitude":"43.2"}</script>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"/en/job/": Resp(text=ex)}, []))
+    j = Job("u", "data analyst", "", "https://e.com/en/job/1/data-analyst")
+    assert fetchers.fetch_detail({"platform": "sitemap"}, j) == "SQL"
+    assert j.location == "Forest City, IA"
+    # apex has no job data, the posting and place are in the page
+    ap = ('<div class="job-details__description"><p>Build reports in SQL</p></div></div>'
+          '<div class="job-details__sidebar"><div class="job-details__meta-label">Location:</div>\n'
+          '  <div class="job-details__meta-value">Huntsville, AL, US</div>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"/job/": Resp(text=ap)}, []))
+    j = Job("u", "data analyst", "", "https://a.com/job/3062133_usa/data-analyst")
+    assert "Build reports in SQL" in fetchers.fetch_detail({"platform": "sitemap"}, j)
+    assert j.location == "Huntsville, AL"
+
+
 def test_rss_feed_at_sitemap(monkeypatch):
     calls = []
     monkeypatch.setattr(fetchers, "http", fake_http({

@@ -596,7 +596,19 @@ def _sitemap_detail(c, job, headers=None, params=None):
                 place = ((item.get("jobLocation") or {}).get("address") or {}) if isinstance(item.get("jobLocation"), dict) else {}
                 job.title = html.unescape(html.unescape(item.get("title") or job.title))
                 job.location = ", ".join(x for x in (place.get("addressLocality"), place.get("addressRegion")) if x) or job.location
+                # experis leaves the address as "[addressLocality]"
+                plain = "[" in job.location and re.search(r'"jobLocation":"([^"]+)"', page)
+                if plain:
+                    job.location = plain[1]
                 return html.unescape(item.get("description") or "")
+    # apex has the posting in a block with the place in the sidebar
+    desc = page.find('class="job-details__description"')
+    if desc > 0:
+        where = re.search(r'meta-label">Location:</div>\s*<div[^>]*>([^<]*)', page)
+        if where:
+            job.location = re.sub(r",\s*US$", "", html.unescape(where[1].strip()))
+        end = page.find("job-details__sidebar", desc)
+        return page[page.find(">", desc) + 1:page.rfind("<", desc, end if end > 0 else len(page))]
     # robert half keeps the posting in escaped page data
     data = re.search(r"\\x22jobs\\x22:\[\{(.*?)\}\]", page, re.S)
     if data:
