@@ -530,7 +530,7 @@ def _sitemap_list(c):
         urls += re.findall(r"<url>\s*<loc>(.*?)</loc>(?:(?:(?!</url>).)*?<lastmod>(.*?)</lastmod>)?", page, re.S)
     # a group-wide sitemap keeps each company under its own path
     path = (c.get("overrides") or {}).get("sitemap_path", "")
-    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/jobs/\d+/", u) and path in u}
+    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/", u) and path in u}
     # many share one regen date, the posting number breaks the tie
     num = lambda u: max(map(int, re.findall(r"\d{5,}", u)), default=0)
     urls = sorted(keep.items(), key=lambda x: (x[1], num(x[0])), reverse=True)
@@ -546,6 +546,8 @@ def _sitemap_list(c):
         sep = (c.get("overrides") or {}).get("place_after")
         # randstad puts the city after the title, "data-analyst_san-antonio"
         slug = slug.split(sep)[0] if sep else slug
+        # talent groups, "data-analyst-in-business-intelligence-jobs-1829163"
+        slug = re.sub(r"-in-[a-z-]+-jobs-\d+$", "", slug)
         title = html.unescape(unquote(re.sub(r"^\d+-", "", slug)))
         # successfactors slugs end in the state, often with a zip, "HOUSTON-Trading-Analyst-TX-77056"
         place = re.search(r"-([A-Z]{2})(?:-\d{5})?$", title)

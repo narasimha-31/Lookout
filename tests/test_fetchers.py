@@ -502,6 +502,12 @@ def test_sitemap_staffing_boards(monkeypatch):
     rh = "<urlset><url><loc>https://h.com/us/en/job/brea-ca/data-analyst/00750-0013547113-usen</loc><lastmod>2026-12-11</lastmod></url></urlset>"
     monkeypatch.setattr(fetchers, "http", fake_http({"details-sitemap": Resp(text=rh)}, []))
     assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "h.com/job-details-sitemap.xml"})] == ["data analyst"]
+    # talent groups: the category and posting number follow the title
+    tg = ("<urlset><url><loc>https://g.com/job-details/senior-epic-data-analyst-in-data-science-and-analytics-jobs-1826484</loc></url>"
+          "<url><loc>https://g.com/job-details/licensing-aide-in-administrative-jobs-1826683</loc></url></urlset>")
+    monkeypatch.setattr(fetchers, "http", fake_http({"g.com/sitemap.xml": Resp(text=tg)}, []))
+    assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "g.com/sitemap.xml"})] == [
+        "licensing aide", "senior epic data analyst"]
 
 
 def test_robert_half_detail_from_page_data(monkeypatch):
