@@ -231,18 +231,24 @@ def _one(c, f, before, model=None, save=None, deep=False):
         error = f"{type(e).__name__}: {e}"[:1000]
         last_ok = before.get("last_success_at")
         # short blips like rate limits are normal, only report boards down for over an hour
-        down_long = not last_ok or datetime.fromisoformat(last_ok) < datetime.now(timezone.utc) - timedelta(hours=1)
+        down_long = not last_ok or datetime.fromisoformat(last_ok) < datetime.now(timezone.utc) - timedelta(hours=3)
         notified = (before.get("last_error") or "").startswith("notified: ")
         alert = (f"{c['name']} fetch failed", f"Not working for over an hour.\n\n{error}", c["platform"]) if down_long and not notified else None
         if down_long or notified:
             error = "notified: " + error
         return 0, 1, {**row, "last_error": error}, alert
-    alert = None
+    alert, error, now = None, None, datetime.now(timezone.utc)
     if count == 0 and (before.get("last_job_count") or 0) > 0:
-        alert = (f"{c['name']} returned zero jobs", "The job board returned no jobs. It may be under maintenance, "
-                 "have nothing posted right now, or have moved to a new address.", c["platform"])
-    return n, 0, {**row, "last_success_at": datetime.now(timezone.utc).isoformat(), "last_job_count": count,
-                  "last_error": None, "ids_hash": fingerprint,
+        # boards often come back empty for a run or two, only an hour of nothing is news
+        since = re.match(r"empty since (\S+)", before.get("last_error") or "")
+        since = datetime.fromisoformat(since[1]) if since else now
+        if since < now - timedelta(hours=1):
+            alert = (f"{c['name']} returned zero jobs", "The job board returned no jobs. It may be under maintenance, "
+                     "have nothing posted right now, or have moved to a new address.", c["platform"])
+        else:
+            count, error = before["last_job_count"], f"empty since {since.isoformat()}"
+    return n, 0, {**row, "last_success_at": now.isoformat(), "last_job_count": count,
+                  "last_error": error, "ids_hash": fingerprint,
                   "deep_at": datetime.now(timezone.utc).isoformat() if deep else row["deep_at"]}, alert
 
 

@@ -171,19 +171,36 @@ def test_short_blip_sends_no_email(world, monkeypatch):
     world["health"][1] = {"last_success_at": (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()}
     world["fail"] = {1}
     main.run()
-    assert world["sent"] == []
     world["health"][1]["last_success_at"] = (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    main.run()
+    assert world["sent"] == []
+    world["health"][1]["last_success_at"] = (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat()
     main.run()
     main.run()
     assert world["sent"] == ["Acme fetch failed"]
 
 
 def test_zero_jobs_warns_once(world, monkeypatch):
+    from datetime import datetime, timedelta, timezone
     monkeypatch.setattr(main.db, "companies", lambda: [company(1)])
     world["health"][1] = {"last_job_count": 10}
     main.run()
     main.run()
+    assert world["sent"] == []
+    world["health"][1]["last_error"] = "empty since " + (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()
+    main.run()
+    main.run()
     assert world["sent"] == ["Acme returned zero jobs"]
+
+
+def test_one_empty_read_sends_no_email(world, monkeypatch):
+    monkeypatch.setattr(main.db, "companies", lambda: [company(1)])
+    world["health"][1] = {"last_job_count": 10}
+    main.run()
+    world["jobs"] = [job(1)]
+    main.run()
+    assert world["sent"] == ["New role at Acme: Data Analyst, Houston, TX"]
+    assert world["health"][1]["last_error"] is None
 
 
 def test_crash_prints_no_details(world, monkeypatch, capsys):
@@ -425,8 +442,9 @@ def test_late_board_in_a_known_outage_sends_no_email(world, monkeypatch):
 
 def test_many_boards_with_zero_jobs_send_one_email(world, monkeypatch):
     monkeypatch.setattr(main.db, "companies", lambda: [company(i) for i in range(1, 6)])
+    from datetime import datetime, timedelta, timezone
     for i in range(1, 6):
-        world["health"][i] = {"last_job_count": 10}
+        world["health"][i] = {"last_job_count": 10, "last_error": "empty since " + (datetime.now(timezone.utc) - timedelta(hours=2)).isoformat()}
     main.run()
     assert world["sent"] == ["5 job boards are not responding"]
 

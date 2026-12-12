@@ -218,7 +218,8 @@ def failing():
                         "companies.active": "is.true"}).json()
     # a 429 from one run's machine clears on the next, only one lasting an hour is news
     return [f"{r['companies']['name']}: {r['last_error'][:150]}" for r in rows
-            if "429 Client Error" not in r["last_error"] or r["last_error"].startswith("notified: ")]
+            if ("429 Client Error" not in r["last_error"] or r["last_error"].startswith("notified: "))
+            and not r["last_error"].startswith("empty since ")]
 
 
 def all_health():
