@@ -508,6 +508,10 @@ def test_sitemap_staffing_boards(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"g.com/sitemap.xml": Resp(text=tg)}, []))
     assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "g.com/sitemap.xml"})] == [
         "licensing aide", "senior epic data analyst"]
+    # eliassen: a record id, then a guid
+    el = "<urlset><url><loc>https://c.com/job/data-analyst-data-mclean-va-a1wuq0000020nfh2ai/3e77b760-f3fb-11f1-b81b-024253b85853</loc></url></urlset>"
+    monkeypatch.setattr(fetchers, "http", fake_http({"c.com/sitemap.xml": Resp(text=el)}, []))
+    assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "c.com/sitemap.xml"})] == ["data analyst data mclean va"]
 
 
 def test_robert_half_detail_from_page_data(monkeypatch):

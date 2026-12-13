@@ -548,6 +548,8 @@ def _sitemap_list(c):
         slug = slug.split(sep)[0] if sep else slug
         # talent groups, "data-analyst-in-business-intelligence-jobs-1829163"
         slug = re.sub(r"-in-[a-z-]+-jobs-\d+$", "", slug)
+        # eliassen ends with a record id, "-a1wuq0000020nfh2ai"
+        slug = re.sub(r"-(?=[a-z]*\d)[a-z0-9]{18}$", "", slug)
         title = html.unescape(unquote(re.sub(r"^\d+-", "", slug)))
         # successfactors slugs end in the state, often with a zip, "HOUSTON-Trading-Analyst-TX-77056"
         place = re.search(r"-([A-Z]{2})(?:-\d{5})?$", title)

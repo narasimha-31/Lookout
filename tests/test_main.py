@@ -598,3 +598,13 @@ def test_contract_role_is_tagged_in_subject(world):
     world["jd"] = {"1": "Duration: 6 months\nRequirements\n- 2+ years with SQL and Python\n"}
     main.check(company(), F)
     assert world["sent"] == ["[CONTRACT] New role at Acme: Data Analyst, Houston, TX"]
+
+
+def test_title_from_the_posting_is_checked_again(world, monkeypatch):
+    world["jobs"] = [job(1, "data analyst data raleigh nc")]
+    def detail(c, j):
+        j.title = "Contract Administrator"
+        return "<p>Great job using SQL</p>"
+    monkeypatch.setattr(main.fetchers, "fetch_detail", detail)
+    main.check(company(), F)
+    assert world["sent"] == []

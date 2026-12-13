@@ -77,6 +77,8 @@ def _why(company, job, text, years, f):
     """The first rule that drops this job, or None."""
     name = job.company or company["name"]
     checks = [
+        # sitemap boards only have the link text until the posting is read
+        lambda: not (flt.title_ok(job.title, f) or flt.title_maybe(job.title, f)) and "title on the posting",
         lambda: not text and flt.title_wide(job.title, f) and "wide title with no description",
         lambda: not text and re.search(r"\bintern(ship)?s?\b|co-?op", job.title, re.I) and "intern title with no description",
         lambda: text and flt.jd_drop(job.title, job.location, text),
