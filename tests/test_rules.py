@@ -104,7 +104,11 @@ def test_medical_jobs():
     assert flt.employer_title_drop("Acme", "Data Analyst") is None
     assert flt.employer_title_drop("Acme", "Hospitality Data Analyst") is None
     base = "Requirements\n- 2+ years with SQL and Python\n"
-    assert flt.jd_drop("Data Analyst", "", base + "Work with Medicare and Medicaid claims data.") == "medical work: Medicare, Medicaid"
-    assert flt.jd_drop("Data Analyst", "", base + "We protect PHI under HIPAA.") == "medical work: PHI, HIPAA"
+    assert flt.jd_drop("Data Analyst", "", base + "- Experience with Medicare and Medicaid data\n") == "medical work: Medicare, Medicaid"
+    assert flt.jd_drop("Data Analyst", "", "Requirements\n- SQL and Python\n- Knowledge of HIPAA and PHI handling\n") == "medical work: HIPAA, PHI"
+    # a hospital's own pages mention patients and hipaa, the role itself is plain data work
+    hospital = ("About us\nOur hospital and clinics serve patients across Texas. We follow HIPAA.\n"
+                "Requirements\n- 2+ years with SQL and Python\nBenefits\nPhysicians and staff get great care.\n")
+    assert flt.jd_drop("Data Analyst", "", hospital) is None
     assert flt.jd_drop("Data Analyst", "", base + "Our hospitality group uses a CMS for the website.") is None
     assert flt.jd_drop("Data Analyst", "", base + "Medical, dental and vision. HIPAA notice.") is None

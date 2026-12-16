@@ -451,9 +451,30 @@ MEDICAL_TEXT = re.compile(
     r"|encounter data|epic clarity|epic caboodle)\b", re.I)
 
 
+ASK_HEAD = re.compile(r"(required|basic|minimum|must[- ]haves?|qualifications|requirements|what you('ll)? (bring|need|have)"
+                      r"|who you are|about you|your (experience|background|skills)|skills|education|experience)\b", re.I)
+OTHER_HEAD = re.compile(r"(preferred|desired|nice[- ]to[- ]have|benefits|perks|about (us|the)|compensation|pay\b|salary|equal opportunity"
+                        r"|eeo|what we offer|why |responsibilities|what you('ll)? do|duties|location|who we are)", re.I)
+ASKS = re.compile(r"\b(experience|knowledge|familiarity|understanding|background|expertise)\b.{0,15}\b(with|in|of)\b", re.I)
+
+
+def asked_lines(text):
+    """Lines under a requirements heading, and sentences asking for experience with something."""
+    keep, asking = [], False
+    for line in (text or "").splitlines():
+        s = line.strip(" -*•\t")
+        heading = len(s) < 60 and (s.endswith(":") or len(s.split()) <= 4)
+        if heading and (ASK_HEAD.match(s) or OTHER_HEAD.match(s)):
+            asking = bool(ASK_HEAD.match(s)) and not OTHER_HEAD.match(s)
+            continue
+        if asking or ASKS.search(s):
+            keep.append(s)
+    return keep
+
+
 def medical_text(text):
-    """The medical terms in a description, when there are two or more."""
-    found = list(dict.fromkeys(m[0] for m in MEDICAL_TEXT.finditer(text or "")))
+    """The medical terms a description asks for, when there are two or more."""
+    found = list(dict.fromkeys(m[0] for m in MEDICAL_TEXT.finditer("\n".join(asked_lines(text)))))
     seen = {re.sub(r"s$", "", t.lower()) for t in found}
     return found if len(seen) >= 2 else []
 
