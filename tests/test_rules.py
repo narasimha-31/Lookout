@@ -13,10 +13,11 @@ def reason(p):
 
 def test_real_postings():
     want = {"totalenergies": "auto-reject employer", "mdanderson": "medical work", "adi": "sponsorship",
-            "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer"}
+            "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer",
+            "capone": "finance employer"}
     for key, start in want.items():
         assert (reason(POSTINGS[key]) or "").startswith(start), key
-    for key in ("capone", "upenn", "marathon"):
+    for key in ("upenn", "marathon"):
         assert reason(POSTINGS[key]) is None, key
     assert flt.sponsor_friendly(POSTINGS["capone"]["company"], POSTINGS["capone"]["text"])
     assert flt.sponsor_friendly(POSTINGS["upenn"]["company"], POSTINGS["upenn"]["text"])
@@ -121,3 +122,9 @@ def test_finance_titles():
         assert flt.employer_title_drop("Acme", t) == f"finance title: {w}", t
     assert flt.employer_title_drop("Acme", "Data Analyst") is None
     assert flt.employer_title_drop("Acme", "Business Intelligence Analyst") is None
+
+
+def test_finance_employers():
+    for name in ["Simility, a Paypal Service", "Goldman Sachs", "American Express", "Discover Financial Services", "SentiLink", "JPMorgan Chase"]:
+        assert flt.employer_title_drop(name, "Data Analyst") == "finance employer", name
+    assert flt.employer_title_drop("Discovery Education", "Data Analyst") is None

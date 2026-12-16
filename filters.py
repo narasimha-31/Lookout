@@ -451,6 +451,12 @@ MEDICAL_TEXT = re.compile(
     r"|encounter data|epic clarity|epic caboodle)\b", re.I)
 
 
+# vc boards relist these under other names, so the company being paused is not enough
+FINANCE_EMPLOYER = re.compile(
+    r"\b(jpmorgan|j\.p\. morgan|chase bank|bank of america|wells fargo|citi|citibank|citigroup|capital one|u\.s\. bank|ally|truist|keybank"
+    r"|first citizens|bmo|pnc|fifth third|regions bank|schwab|bny|state street|voya|fidelity investments|blackrock|vanguard|goldman sachs"
+    r"|morgan stanley|brighthouse|liberty mutual|visa|mastercard|american express|amex|paypal|simility|discover financial|sentilink|aon"
+    r"|marsh|hub international|travelers|verisk|assurant|cna|new york life|prudential)\b", re.I)
 FINANCE_TITLE = re.compile(
     r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
     r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
@@ -487,6 +493,8 @@ def employer_title_drop(company, title):
     """Why the company or title rules this job out, or None. Needs no description."""
     if AUTO_REJECT.search(company):
         return "auto-reject employer"
+    if FINANCE_EMPLOYER.search(company):
+        return "finance employer"
     m = MEDICAL_TITLE.search(title)
     if m:
         return f"medical title: {m[0]}"
