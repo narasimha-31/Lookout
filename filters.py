@@ -451,6 +451,10 @@ MEDICAL_TEXT = re.compile(
     r"|encounter data|epic clarity|epic caboodle)\b", re.I)
 
 
+FINANCE_TITLE = re.compile(
+    r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
+    r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
+    re.I)
 ASK_HEAD = re.compile(r"(required|basic|minimum|must[- ]haves?|qualifications|requirements|what you('ll)? (bring|need|have)"
                       r"|who you are|about you|your (experience|background|skills)|skills|education|experience)\b", re.I)
 OTHER_HEAD = re.compile(r"(preferred|desired|nice[- ]to[- ]have|benefits|perks|about (us|the)|compensation|pay\b|salary|equal opportunity"
@@ -486,6 +490,9 @@ def employer_title_drop(company, title):
     m = MEDICAL_TITLE.search(title)
     if m:
         return f"medical title: {m[0]}"
+    m = FINANCE_TITLE.search(title)
+    if m:
+        return f"finance title: {m[0]}"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
     # a data role on a tax or credit team is still data work

@@ -112,3 +112,12 @@ def test_medical_jobs():
     assert flt.jd_drop("Data Analyst", "", hospital) is None
     assert flt.jd_drop("Data Analyst", "", base + "Our hospitality group uses a CMS for the website.") is None
     assert flt.jd_drop("Data Analyst", "", base + "Medical, dental and vision. HIPAA notice.") is None
+
+
+def test_finance_titles():
+    for t, w in [("Quant Analytics Senior Associate", "Quant"), ("Credit Risk Data Analyst", "Credit"), ("Fraud Intelligence Analyst", "Fraud"),
+                 ("AML/KYC Analyst", "AML"), ("FP&A Analyst", "FP&A"), ("Pricing Analyst", "Pricing"), ("Deal Desk Analyst", "Deal Desk"),
+                 ("Regulatory Reporting Analyst", "Regulatory Reporting"), ("Portfolio Solutions Associate", "Portfolio")]:
+        assert flt.employer_title_drop("Acme", t) == f"finance title: {w}", t
+    assert flt.employer_title_drop("Acme", "Data Analyst") is None
+    assert flt.employer_title_drop("Acme", "Business Intelligence Analyst") is None
