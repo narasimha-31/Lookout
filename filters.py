@@ -442,10 +442,29 @@ TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|finan
                         r"|accounting|credit|treasury|tax|auditor)\b", re.I)
 
 
+MEDICAL_TITLE = re.compile(
+    r"\b(clinical|medical|claims?|epic|cerner|patients?|pharmacy|nurse|nursing|health ?care|health plans?|revenue cycle|rcm"
+    r"|payers?|providers?|ehr|emr|ecw|meditech|utilization|prior auth(orization)?|340b)\b", re.I)
+MEDICAL_TEXT = re.compile(
+    r"\b((?-i:HIPAA|PHI|ICD-10|CPT|HCPCS|CMS|HEDIS|NCQA|HL7|FHIR|PBM)|EDI 83[57]|medicare|medicaid|member eligibility"
+    r"|care management|population health|value-based care|formulary|hospitals?|health systems?|clinics?|physicians?"
+    r"|encounter data|epic clarity|epic caboodle)\b", re.I)
+
+
+def medical_text(text):
+    """The medical terms in a description, when there are two or more."""
+    found = list(dict.fromkeys(m[0] for m in MEDICAL_TEXT.finditer(text or "")))
+    seen = {re.sub(r"s$", "", t.lower()) for t in found}
+    return found if len(seen) >= 2 else []
+
+
 def employer_title_drop(company, title):
     """Why the company or title rules this job out, or None. Needs no description."""
     if AUTO_REJECT.search(company):
         return "auto-reject employer"
+    m = MEDICAL_TITLE.search(title)
+    if m:
+        return f"medical title: {m[0]}"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
     # a data role on a tax or credit team is still data work
@@ -477,6 +496,9 @@ FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore(?! te
 def jd_drop(title, location, text):
     """Why the description rules this job out, or None. Only for jobs with a description."""
     lines = [x for line in _required_lines(text) for x in _sentences(line) if not SOFT.search(x)]
+    medical = medical_text(text)
+    if medical:
+        return "medical work: " + ", ".join(medical[:4])
     # a preferred sql still marks a technical job, excel or sap alone never does
     if not (TECH_REQUIRED.search(text) or R_TOOL.search(text)):
         return "no technical skill"

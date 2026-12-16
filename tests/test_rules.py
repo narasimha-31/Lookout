@@ -12,7 +12,7 @@ def reason(p):
 
 
 def test_real_postings():
-    want = {"totalenergies": "auto-reject employer", "mdanderson": "function years", "adi": "sponsorship",
+    want = {"totalenergies": "auto-reject employer", "mdanderson": "medical work", "adi": "sponsorship",
             "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer"}
     for key, start in want.items():
         assert (reason(POSTINGS[key]) or "").startswith(start), key
@@ -94,3 +94,17 @@ def test_contract_roles():
     assert not flt.contract("Data Analyst", "Manage vendor contracts and contract renewals.")
     assert not flt.contract("Payroll Analyst", "Process W-2 forms each year.")
     assert not flt.contract("Data Analyst", "Full-time. Our contractors and employees love it here.")
+
+
+def test_medical_jobs():
+    assert flt.employer_title_drop("Acme", "Claims Data Analyst") == "medical title: Claims"
+    assert flt.employer_title_drop("Acme", "Epic Clarity Report Writer") == "medical title: Epic"
+    assert flt.employer_title_drop("Acme", "Revenue Cycle Analyst") == "medical title: Revenue Cycle"
+    assert flt.employer_title_drop("Acme", "340B Program Analyst") == "medical title: 340B"
+    assert flt.employer_title_drop("Acme", "Data Analyst") is None
+    assert flt.employer_title_drop("Acme", "Hospitality Data Analyst") is None
+    base = "Requirements\n- 2+ years with SQL and Python\n"
+    assert flt.jd_drop("Data Analyst", "", base + "Work with Medicare and Medicaid claims data.") == "medical work: Medicare, Medicaid"
+    assert flt.jd_drop("Data Analyst", "", base + "We protect PHI under HIPAA.") == "medical work: PHI, HIPAA"
+    assert flt.jd_drop("Data Analyst", "", base + "Our hospitality group uses a CMS for the website.") is None
+    assert flt.jd_drop("Data Analyst", "", base + "Medical, dental and vision. HIPAA notice.") is None
