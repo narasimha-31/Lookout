@@ -498,7 +498,9 @@ def employer_title_drop(company, title):
     m = MEDICAL_TITLE.search(title)
     if m:
         return f"medical title: {m[0]}"
-    m = FINANCE_TITLE.search(title)
+    # risk and pricing are energy trading work too
+    m = next((x for x in FINANCE_TITLE.finditer(title) if not (
+        re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))), None)
     if m:
         return f"finance title: {m[0]}"
     if BIG.search(company) and not EARLY.search(title):

@@ -128,3 +128,11 @@ def test_finance_employers():
     for name in ["Simility, a Paypal Service", "Goldman Sachs", "American Express", "Discover Financial Services", "SentiLink", "JPMorgan Chase"]:
         assert flt.employer_title_drop(name, "Data Analyst") == "finance employer", name
     assert flt.employer_title_drop("Discovery Education", "Data Analyst") is None
+
+
+def test_energy_keeps_risk_and_pricing():
+    assert flt.employer_title_drop("NRG Energy", "Risk Analyst") is None
+    assert flt.employer_title_drop("Acme", "Power Pricing Analyst") is None
+    assert flt.employer_title_drop("Vistra Energy", "Energy Risk Analyst") is None
+    assert flt.employer_title_drop("NRG Energy", "Credit Analyst") == "finance title: Credit"
+    assert flt.employer_title_drop("Acme", "Pricing Analyst") == "finance title: Pricing"
