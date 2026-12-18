@@ -591,6 +591,14 @@ def test_jobvite(monkeypatch):
     assert j.url == "https://jobs.jobvite.com/acme/job/oAbc1"
 
 
+def test_jobvite_div_rows(monkeypatch):
+    page = ('<div class="jv-job-list-name">\n <a href="/acme/job/oX2">Data Engineer - 26397</a>\n </div>\n'
+            '<div class="jv-job-list-location">\n Houston,\n Texas\n </div>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"jobvite.com/acme/jobs": Resp(text=page)}, []))
+    j = fetchers.fetch_list({"platform": "jobvite", "board": "acme"})[0]
+    assert (j.id, j.title, j.location) == ("oX2", "Data Engineer - 26397", "Houston, Texas")
+
+
 def test_rippling_api_board(monkeypatch):
     calls = []
     monkeypatch.setattr(fetchers, "http", fake_http({

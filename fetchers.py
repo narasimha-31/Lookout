@@ -842,14 +842,14 @@ def _wpgh_detail(c, job):
     return page[start:page.rfind("<", start, end if end > 0 else len(page))]
 
 
-JOBVITE_ROW = re.compile(r'<td class="jv-job-list-name">\s*<a href="(/[^"]+/job/(\w+))">(.*?)</a>\s*</td>\s*<td class="jv-job-list-location">(.*?)</td>', re.S)
+JOBVITE_ROW = re.compile(r'<(td|div) class="jv-job-list-name">\s*<a href="(/[^"]+/job/(\w+))">(.*?)</a>\s*</\1>\s*<\1 class="jv-job-list-location">(.*?)</\1>', re.S)
 
 
 def _jobvite_list(c):
     # one html page lists every job, grouped by department
     page = http("GET", f"https://jobs.jobvite.com/{c['board']}/jobs", headers={"Accept": "text/html"}).text
     clean = lambda s: " ".join(html.unescape(re.sub(r"<[^>]+>", "", s)).split()).replace(" ,", ",")
-    return [Job(jid, clean(title), clean(where), f"https://jobs.jobvite.com{path}") for path, jid, title, where in JOBVITE_ROW.findall(page)]
+    return [Job(jid, clean(title), clean(where), f"https://jobs.jobvite.com{path}") for _, path, jid, title, where in JOBVITE_ROW.findall(page)]
 
 
 def _rippling_list(c):
