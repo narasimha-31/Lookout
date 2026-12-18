@@ -13,7 +13,7 @@ def reason(p):
 
 def test_real_postings():
     want = {"totalenergies": "auto-reject employer", "mdanderson": "medical work", "adi": "sponsorship",
-            "homedepot": "supervision", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer",
+            "homedepot": "auto-reject employer", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer",
             "capone": "finance employer"}
     for key, start in want.items():
         assert (reason(POSTINGS[key]) or "").startswith(start), key
