@@ -567,7 +567,7 @@ def test_vc_copy_of_a_job_the_company_board_dropped_is_skipped(world, monkeypatc
     link = "https://visa.wd5.myworkdayjobs.com/Visa/job/US---Austin-TX/Product-Analyst_REF091151W"
     world["saved"].append({"company_id": 176, "external_job_id": "/job/x", "title": "Product Analyst", "location": "Austin, TX",
                            "url": link, "emailed": False, "drop_reason": "big brand, not early career"})
-    world["jobs"] = [Job("p:1", "Product Analyst", "Austin, TX", link, {}, "Pismo")]
+    world["jobs"] = [Job("p:1", "Product Analyst", "Austin, TX", link, {}, "Startup Co")]
     assert main.check({**company(), "name": "Accel portfolio", "platform": "consider"}, F)[0] == 0
     assert world["saved"][-1]["drop_reason"] == "judged on another board: big brand, not early career"
 

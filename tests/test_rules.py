@@ -125,7 +125,7 @@ def test_finance_titles():
 
 
 def test_finance_employers():
-    for name in ["Simility, a Paypal Service", "Goldman Sachs", "American Express", "Discover Financial Services", "SentiLink", "JPMorgan Chase"]:
+    for name in ["Pismo", "Braintree", "Finicity", "Oliver Wyman", "Simility, a Paypal Service", "Goldman Sachs", "American Express", "Discover Financial Services", "SentiLink", "JPMorgan Chase"]:
         assert flt.employer_title_drop(name, "Data Analyst") == "finance employer", name
     assert flt.employer_title_drop("Discovery Education", "Data Analyst") is None
 

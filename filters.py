@@ -456,7 +456,10 @@ FINANCE_EMPLOYER = re.compile(
     r"\b(jpmorgan|j\.p\. morgan|chase bank|bank of america|wells fargo|citi|citibank|citigroup|capital one|u\.s\. bank|ally|truist|keybank"
     r"|first citizens|bmo|pnc|fifth third|regions bank|schwab|bny|state street|voya|fidelity investments|blackrock|vanguard|goldman sachs"
     r"|morgan stanley|brighthouse|liberty mutual|visa|mastercard|american express|amex|paypal|simility|discover financial|sentilink|aon"
-    r"|marsh|hub international|travelers|verisk|assurant|cna|new york life|prudential)\b", re.I)
+    r"|marsh|hub international|travelers|verisk|assurant|cna|new york life|prudential"
+    # bought companies the vc boards list them under
+    r"|pismo|featurespace|finicity|ekata|recorded future|venmo|braintree|xoom|hyperwallet|wepay|marcus by goldman"
+    r"|mercer|oliver wyman|guy carpenter|preqin|aperio)\b", re.I)
 FINANCE_TITLE = re.compile(
     r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
     r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
