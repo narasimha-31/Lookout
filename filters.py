@@ -434,7 +434,7 @@ def html_to_text(raw):
 
 # employers ruled out whatever the job
 AUTO_REJECT = re.compile(r"southern company|georgia power|alabama power|mississippi power|nicor gas|southern power|powersecure"
-                         r"|\bu\.?\s?s\.? bank\b|\bally\b|totalenergies", re.I)
+                         r"|\bu\.?\s?s\.? bank\b|\bally\b|totalenergies|\bx\.?ai\b", re.I)
 BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|bank of america)\b", re.I)
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only

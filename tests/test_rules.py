@@ -130,6 +130,12 @@ def test_finance_employers():
     assert flt.employer_title_drop("Discovery Education", "Data Analyst") is None
 
 
+def test_xai_blocked():
+    for name in ["xAI", "X.AI"]:
+        assert flt.employer_title_drop(name, "Analytics Engineer") == "auto-reject employer", name
+    assert flt.employer_title_drop("Maxai Labs", "Data Analyst") is None
+
+
 def test_energy_keeps_risk_and_pricing():
     assert flt.employer_title_drop("NRG Energy", "Risk Analyst") is None
     assert flt.employer_title_drop("Acme", "Power Pricing Analyst") is None
