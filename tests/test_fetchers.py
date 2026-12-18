@@ -525,6 +525,15 @@ def test_robert_half_detail_from_page_data(monkeypatch):
     assert (j.title, j.location) == ("Data Analyst", "Stamford, CT")
 
 
+def test_sitemap_reads_phenom_pages(monkeypatch):
+    page = ('<script>phApp.ddo = {"jobDetail":{"data":{"job":{"title":"Data Analyst","cityState":"Austin, Texas",'
+            '"description":"<p>SQL and Power BI</p>"}}}}; phApp.ddoRealPath = {}</script>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"/job/": Resp(text=page)}, []))
+    j = Job("u", "data analyst", "", "https://careers.teksystems.com/us/en/job/JP-1/Data-Analyst")
+    assert fetchers.fetch_detail({"platform": "sitemap"}, j) == "<p>SQL and Power BI</p>"
+    assert (j.title, j.location) == ("Data Analyst", "Austin, Texas")
+
+
 def test_staffing_details_without_usable_job_data(monkeypatch):
     # experis leaves the structured address as a template
     ex = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Data Analyst","description":"SQL",'

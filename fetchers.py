@@ -454,7 +454,10 @@ def _amazon_detail(c, job):
 
 
 def _phenom_ddo(url, **kw):
-    page = http("GET", url, **kw).text
+    return _phenom_data(http("GET", url, **kw).text)
+
+
+def _phenom_data(page):
     return json.loads(re.search(r"phApp\.ddo\s*=\s*(\{.*?\});\s*phApp\.", page, re.S).group(1))
 
 
@@ -603,6 +606,13 @@ def _sitemap_detail(c, job, headers=None, params=None):
                 if plain:
                     job.location = plain[1]
                 return html.unescape(item.get("description") or "")
+    # phenom sites like teksystems keep the posting in page data
+    if "phApp.ddo" in page:
+        found = ((_phenom_data(page).get("jobDetail") or {}).get("data") or {}).get("job") or {}
+        if found.get("description"):
+            job.title = found.get("title") or job.title
+            job.location = found.get("cityState") or found.get("location") or job.location
+            return found["description"]
     # apex has the posting in a block with the place in the sidebar
     desc = page.find('class="job-details__description"')
     if desc > 0:
