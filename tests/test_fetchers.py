@@ -236,6 +236,15 @@ def test_vc_boards_skip_linkedin_copies(monkeypatch):
     assert [j.id for j in fetchers.fetch_list({"platform": "getro", "board": "jobs.accel.com/8672"})] == ["2"]
 
 
+def test_getro_falls_back_to_apply_link(monkeypatch):
+    routes = {"/companies/spacex/jobs/": Resp(text="<html>no data</html>"),
+              "boards-api.greenhouse.io": Resp({"content": "&lt;p&gt;SQL dashboards&lt;/p&gt;", "location": {"name": "Austin"}})}
+    monkeypatch.setattr(fetchers, "http", fake_http(routes, []))
+    j = Job("1", "Data Analyst", "", "https://boards.greenhouse.io/spacex/jobs/89",
+            {"organization": {"slug": "spacex"}, "slug": "data-analyst"})
+    assert "SQL dashboards" in fetchers.fetch_detail({"platform": "getro", "board": "jobs.accel.com/8672"}, j)
+
+
 def test_amazon(monkeypatch):
     calls = []
     post = {"id": "x1", "id_icims": "10594811", "title": "Data Analyst", "normalized_location": "Austin, Texas, USA",

@@ -357,13 +357,11 @@ def _getro_detail(c, job):
     host, _ = _getro_parts(c)
     org = (job.raw.get("organization") or {}).get("slug")
     if not host or not org:
-        return ""
+        return from_apply_link(job.url) or ""
     page = http("GET", f"https://{host}/companies/{org}/jobs/{job.raw.get('slug')}", headers={"Accept": "text/html"}).text
     m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', page, re.S)
-    if not m:
-        return ""
-    state = json.loads(m.group(1)).get("props", {}).get("pageProps", {}).get("initialState", {})
-    return ((state.get("jobs") or {}).get("currentJob") or {}).get("description") or ""
+    state = json.loads(m.group(1)).get("props", {}).get("pageProps", {}).get("initialState", {}) if m else {}
+    return ((state.get("jobs") or {}).get("currentJob") or {}).get("description") or from_apply_link(job.url) or ""
 
 
 def _rss_list(c):
