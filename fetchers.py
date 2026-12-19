@@ -613,6 +613,11 @@ def _sitemap_detail(c, job, headers=None, params=None):
             job.title = found.get("title") or job.title
             job.location = found.get("cityState") or found.get("location") or job.location
             return found["description"]
+    # jazzhr only has the company in its job data
+    desc = page.find('id="job-description"')
+    if desc > 0:
+        end = page.find("resumator-mobile-apply-wrapper", desc)
+        return page[page.find(">", desc) + 1:page.rfind("</div>", desc, end if end > 0 else len(page))]
     # apex has the posting in a block with the place in the sidebar
     desc = page.find('class="job-details__description"')
     if desc > 0:

@@ -534,6 +534,15 @@ def test_sitemap_reads_phenom_pages(monkeypatch):
     assert (j.title, j.location) == ("Data Analyst", "Austin, Texas")
 
 
+def test_jazzhr_job_pages(monkeypatch):
+    page = ('<script type="application/ld+json">{"@type": "Organization", "name": "Key Capture Energy"}</script>'
+            '<div class=\'col col-xs-7 description\' id="job-description">\n<p>Model ERCOT prices in Python</p>'
+            '                </div>\n                <div class="resumator-mobile-apply-wrapper mobile">Apply</div>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"/apply/": Resp(text=page)}, []))
+    j = Job("u", "analyst", "Remote", "https://kce.applytojob.com/apply/8C6b/Analyst")
+    assert fetchers.fetch_detail({"platform": "jazzhr"}, j).strip() == "<p>Model ERCOT prices in Python</p>"
+
+
 def test_staffing_details_without_usable_job_data(monkeypatch):
     # experis leaves the structured address as a template
     ex = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Data Analyst","description":"SQL",'
