@@ -134,7 +134,7 @@ def test_finance_employers():
 
 
 def test_xai_blocked():
-    for name in ["xAI", "X.AI", "Addison Group", "The Home Depot"]:
+    for name in ["xAI", "X.AI", "Addison Group", "The Home Depot", "CenterPoint Energy", "DHL Supply Chain"]:
         assert flt.employer_title_drop(name, "Analytics Engineer") == "auto-reject employer", name
     assert flt.employer_title_drop("Maxai Labs", "Data Analyst") is None
 
