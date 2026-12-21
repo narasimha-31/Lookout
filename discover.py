@@ -11,11 +11,11 @@ import mail
 from main import AUDIT_BLOCK, _audit_one, load_env
 
 FEEDS = ["https://techcrunch.com/tag/funding/feed/", "https://techcrunch.com/category/venture/feed/",
-         "https://techcrunch.com/category/startups/feed/", "https://www.producthunt.com/feed"]
+         "https://techcrunch.com/category/startups/feed/", "https://www.energy-storage.news/feed/", "https://www.producthunt.com/feed"]
 PAGES = 3
 # "Viral AI startup Instinct has raised $350M" -> Instinct
 FUNDED = re.compile(r"([A-Z][\w.&'-]*(?: [A-Z][\w.&'-]*){0,2}) (?:raises|raised|has raised|lands|secures|closes|bags|nabs|snags|picks up|doubles)\b")
-BOARDS = ["greenhouse", "lever", "ashby"]
+BOARDS = ["greenhouse", "lever", "ashby", "workable", "smartrecruiters"]
 INVESTOR = re.compile(r"\b(capital|ventures|partners|fund|catalyst|vc|investors)$", re.I)
 
 
@@ -35,7 +35,7 @@ def names():
             if "producthunt" in feed:
                 break
     # "Airbnb-backed WeRoad" -> WeRoad
-    found = [re.sub(r"^\S+-backed ", "", n) for n in found]
+    found = [re.sub(r"^\S+-backed |^(Developer|Startup|Utility|Firm) ", "", n) for n in found]
     return list(dict.fromkeys(n for n in found if 2 < len(n) < 40 and not INVESTOR.search(n)))
 
 
@@ -57,11 +57,17 @@ def board(name):
 
 
 def judge(c, f):
+    if flt.AUTO_REJECT.search(c["name"]):
+        return None, "auto-reject employer"
+    if flt.FINANCE_EMPLOYER.search(c["name"]):
+        return None, "finance employer"
     jobs = fetchers.fetch_list(c, 500)
     data = [j for j in jobs if flt.title_ok(j.title, f) and flt.location_ok(j.location, f)]
     if not data:
         return None, "no data roles"
     read, hits = _audit_one(c, f)
+    if not read:
+        return None, "no descriptions"
     if len(hits) >= AUDIT_BLOCK and len(hits) * 2 > read:
         return False, f"blocked: no sponsorship {len(hits)}/{read}"
     return True, f"{len(data)} data roles, {len(hits)}/{read} say no sponsorship"

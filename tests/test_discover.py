@@ -71,3 +71,20 @@ def test_role_search_adds_new_boards(monkeypatch):
     discover.role_search(run=0)
     assert len(asked) == discover.PER_RUN
     assert [(r["name"], r["platform"], r["board"], r["first_run_done"]) for r in added] == [("Ramp", "ashby", "ramp", False)]
+
+
+def test_judge_runs_the_company_checks(monkeypatch):
+    f = {"title_include": ["data"], "title_exclude": [], "dealbreakers": [], "locations_allowed": ["TX"], "locations_blocked": []}
+    monkeypatch.setattr(discover.fetchers, "fetch_list", lambda c, n: [Job("1", "Data Analyst", "Austin, TX", "u")])
+    monkeypatch.setattr(discover, "_audit_one", lambda c, f: (2, []))
+    assert discover.judge({"name": "Wells Fargo"}, f) == (None, "finance employer")
+    assert discover.judge({"name": "xAI"}, f) == (None, "auto-reject employer")
+    assert discover.judge({"name": "Peak Energy"}, f)[0] is True
+    monkeypatch.setattr(discover, "_audit_one", lambda c, f: (0, []))
+    assert discover.judge({"name": "Peak Energy"}, f) == (None, "no descriptions")
+
+
+def test_energy_headline_names(monkeypatch):
+    news = "<rss><item><title>Developer Arevon secures $500M for Texas BESS</title></item></rss>"
+    monkeypatch.setattr(discover.fetchers, "http", lambda m, url, **kw: R("" if "producthunt" in url else news))
+    assert discover.names() == ["Arevon"]
