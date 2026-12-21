@@ -1,9 +1,9 @@
 name: discover
 
-# mondays and thursdays, 8am central
+# every day, 8am central
 on:
   schedule:
-    - cron: "0 14 * * 1,4"
+    - cron: "0 14 * * *"
   workflow_dispatch:
 
 jobs:
