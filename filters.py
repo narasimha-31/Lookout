@@ -439,7 +439,7 @@ BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|ba
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
-                        r"|accounting|credit|treasury|tax|auditor)\b", re.I)
+                        r"|accounting|credit|treasury|tax|auditor|sourcing)\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(
@@ -462,7 +462,7 @@ FINANCE_EMPLOYER = re.compile(
     r"|mercer|oliver wyman|guy carpenter|preqin|aperio)\b", re.I)
 FINANCE_TITLE = re.compile(
     r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
-    r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
+    r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|financial reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
     re.I)
 ASK_HEAD = re.compile(r"(required|basic|minimum|must[- ]haves?|qualifications|requirements|what you('ll)? (bring|need|have)"
                       r"|who you are|about you|your (experience|background|skills)|skills|education|experience)\b", re.I)
