@@ -800,3 +800,13 @@ def test_rmk_search_newest_first(monkeypatch):
         "https://careers.hubbell.com/job/Manchester-Pricing-Analyst-Manchester%2C-NH-NH-03109-5311/1453222800/",
         "Manchester Pricing Analyst", "Manchester, NH")]
     assert calls[0][2]["params"]["sortColumn"] == "referencedate"
+
+
+def test_apply_link_reads_rippling_and_plain_pages(monkeypatch):
+    page = ('<script type="application/ld+json">{"@type": "JobPosting", "title": "Data Analyst",'
+            ' "description": "<p>Build Tableau reports</p>"}</script>')
+    routes = {"api.rippling.com/platform/api/ats/v1/board/loop/jobs/96016774": Resp({"description": {"role": "<p>SQL models</p>"}}),
+              "careers.upstart.com": Resp(text=page)}
+    monkeypatch.setattr(fetchers, "http", fake_http(routes, []))
+    assert "SQL models" in fetchers.from_apply_link("https://ats.rippling.com/loop/jobs/96016774-127c-4474-a21c-7ae1899019dc")
+    assert "Tableau" in fetchers.from_apply_link("https://careers.upstart.com/jobs?gh_jid=8460862")

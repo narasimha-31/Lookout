@@ -315,6 +315,12 @@ def from_apply_link(url):
         if m:
             jobs = http("GET", f"https://api.ashbyhq.com/posting-api/job-board/{m[1]}").json().get("jobs") or []
             return next((j.get("descriptionHtml") or "" for j in jobs if j.get("id") == m[2]), "")
+        m = re.search(r"ats\.rippling\.com/([\w-]+)/jobs/([0-9a-f-]{36})", url)
+        if m:
+            return _rippling_detail({"board": m[1]}, Job(m[2], "", "", url))
+        # job sites that need a login are left alone
+        if not re.search(r"linkedin\.com|indeed\.com|glassdoor\.com", url):
+            return _sitemap_detail({}, Job("", "", "", url))
     except Exception:
         pass
     return ""
