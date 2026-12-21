@@ -810,3 +810,19 @@ def test_apply_link_reads_rippling_and_plain_pages(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http(routes, []))
     assert "SQL models" in fetchers.from_apply_link("https://ats.rippling.com/loop/jobs/96016774-127c-4474-a21c-7ae1899019dc")
     assert "Tableau" in fetchers.from_apply_link("https://careers.upstart.com/jobs?gh_jid=8460862")
+
+
+def test_builtin(monkeypatch):
+    card = ('<div class="c" id="job-card-{i}" data-id="job-card"><a href="/company/x" data-id="company-title"><span>{co}</span></a>'
+            '<h2><a href="/job/{slug}/{i}" data-id="job-card-title" class="t">{title}</a></h2>'
+            '<i class="fa-regular fa-location-dot"></i></div> <div><span class="font-barlow text-gray-04">{loc}</span></div></div>')
+    page1 = card.format(i=11, co="Realtor.com", slug="data-analyst", title="Data Analyst", loc="Austin, TX") + 'href="?page=2"'
+    page2 = card.format(i=12, co="Heron &amp; Co", slug="bi-analyst", title="BI Analyst", loc="San Francisco, CA")
+    calls = []
+    pages = lambda kw: Resp(text=page2 if kw["params"].get("page") == 2 else page1)
+    monkeypatch.setattr(fetchers, "http", fake_http({"builtin.com/jobs/data-analytics": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "builtin", "board": "data-analytics"})
+    assert [(j.id, j.title, j.location, j.company, j.url) for j in jobs] == [
+        ("11", "Data Analyst", "Austin, TX", "Realtor.com", "https://builtin.com/job/data-analyst/11"),
+        ("12", "BI Analyst", "San Francisco, CA", "Heron & Co", "https://builtin.com/job/bi-analyst/12")]
+    assert calls[0][2]["params"]["daysSinceUpdated"] == 1

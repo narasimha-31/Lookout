@@ -629,3 +629,14 @@ def test_heartbeat_shows_running_totals(world, monkeypatch):
     monkeypatch.setattr(main.mail, "send", lambda m: bodies.append(m.get_content()))
     main.heartbeat()
     assert "Since Nov 01: 1,500 postings checked, 39 matched your roles, 25 cut by the rules, 14 emailed." in bodies[0]
+
+
+def test_builtin_skips_tracked_and_offshore_employers(world, monkeypatch):
+    monkeypatch.setattr(main.db, "known", lambda: {"realtor.com"})
+    world["jobs"] = [Job("1", "Data Analyst", "Austin, TX", "https://x/1", None, "Realtor.com"),
+                     Job("2", "Data Analyst", "Austin, TX", "https://x/2", None, "Infosys"),
+                     Job("3", "Data Analyst", "Austin, TX", "https://x/3", None, "Heron Power")]
+    main.check({**company(), "name": "Built In", "platform": "builtin"}, F)
+    reasons = {r["external_job_id"]: r["drop_reason"] for r in world["saved"]}
+    assert reasons["1"] == "tracked directly" and reasons["2"] == "offshore firm"
+    assert len(world["sent"]) == 1

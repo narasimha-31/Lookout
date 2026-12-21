@@ -8,6 +8,7 @@ from collections import Counter
 from threading import Lock
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 from zoneinfo import ZoneInfo
 
 import db
@@ -150,7 +151,10 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     for job in (j for j in new if j.id not in skipped_ids):
         name = job.company or company["name"]
         # company and title rules need no description, so the page is not even fetched
-        why = flt.employer_title_drop(name, job.title)
+        why = flt.employer_title_drop(name, job.title) or (flt.offshore(name) and "offshore firm")
+        # built in relists companies whose own boards are already checked
+        if not why and company["platform"] == "builtin" and name.lower() in tracked():
+            why = "tracked directly"
         if why:
             save([_row(company, job, reason=why)])
             continue
@@ -214,6 +218,11 @@ def _detail(company, job):
         except Exception:
             pass
     return ""
+
+
+@lru_cache(maxsize=1)
+def tracked():
+    return db.known()
 
 
 def _quietly(fn, *args, **kw):
