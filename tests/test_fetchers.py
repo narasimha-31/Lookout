@@ -826,3 +826,23 @@ def test_builtin(monkeypatch):
         ("11", "Data Analyst", "Austin, TX", "Realtor.com", "https://builtin.com/job/data-analyst/11"),
         ("12", "BI Analyst", "San Francisco, CA", "Heron & Co", "https://builtin.com/job/bi-analyst/12")]
     assert calls[0][2]["params"]["daysSinceUpdated"] == 1
+
+
+def test_collabera(monkeypatch):
+    card = ('<div class="card banking "><div class="card-body"><a href="https://www.collabera.com/job-description/?post={i}">'
+            '<p class="card-text p-tertiary">Banking</p><h5 class="pt-2 pb-2">{title}</h5><div class="los">'
+            '<p class="p-secondary">Contract:<span class="job-bold"> {loc}</span></p></div>')
+    page1 = card.format(i=1, title="Data Analyst", loc="Dallas, Texas, US") + "&q=2'>2</a>"
+    page2 = card.format(i=2, title="BI &amp; Reporting Analyst", loc="Remote, US")
+    pages = lambda kw: Resp(text=page2 if kw["params"].get("q") == 2 else page1)
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"collabera.com/job-search/": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "collabera", "board": ""})
+    assert [(j.id, j.title, j.location) for j in jobs] == [
+        ("1", "Data Analyst", "Dallas, Texas"), ("2", "BI & Reporting Analyst", "Remote")]
+    assert calls[0][2]["params"]["Posteddays"] == 1
+    page = ('<div class="card-body dots_point"><p>Build SQL reports.</p></div></div>'
+            '<div class="col-md-5"><p>Apply Now</p></div>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"post=1": Resp(text=page)}, []))
+    assert "Build SQL reports" in fetchers.fetch_detail({"platform": "collabera"}, jobs[0])
+    assert "Apply Now" not in fetchers.fetch_detail({"platform": "collabera"}, jobs[0])
