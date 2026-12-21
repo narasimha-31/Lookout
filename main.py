@@ -143,7 +143,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     ok_ids = {j.id for j in jobs_ok}
     others = [j for j in jobs if j.id not in ok_ids]
     if skipped or others:
-        save([_row(company, j) for j in skipped + others])
+        save([_row(company, j, reason="location") for j in skipped] + [_row(company, j) for j in others])
 
     sent = 0
     skipped_ids = {j.id for j in skipped}
@@ -373,7 +373,12 @@ def heartbeat():
     f = db.filters()
     old = _quietly(db.prune, lambda title: flt.title_ok(title, f) or flt.title_maybe(title, f)) or 0
     gone = _quietly(db.prune_blocked) or 0
-    body = (f"Watching {companies} companies.\nLast 24 hours: {seen} new postings seen, {emailed} emailed to you.\n"
+    days = _quietly(db.job_counts) or []
+    total = {k: sum(d[k] for d in days) for k in ("seen", "matched", "cut", "emailed")}
+    since = datetime.fromisoformat(days[0]["day"]).strftime("%b %d") if days else ""
+    totals = (f"Since {since}: {total['seen']:,} postings checked, {total['matched']:,} matched your roles, "
+              f"{total['cut']:,} cut by the rules, {total['emailed']:,} emailed.\n") if days else ""
+    body = (f"Watching {companies} companies.\nLast 24 hours: {seen} new postings seen, {emailed} emailed to you.\n{totals}"
             + ("\nFailing boards:\n" + "\n".join(bad) if bad else "\nAll job boards working.") + f"\n\n{fit_line}"
             + f"\nCleanup: {old} unrelated postings over 14 days old and {gone} from blocked companies deleted.")
     mail.send(mail.notice(f"Lookout daily: {emailed} sent, {len(bad)} failing", body))

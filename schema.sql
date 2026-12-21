@@ -107,3 +107,24 @@ create or replace view company_activity with (security_invoker = true) as
 select c.id, c.name, c.added_at, max(s.first_seen_at) as last_new
 from companies c left join seen_jobs s on s.company_id = c.id
 where c.active group by c.id;
+-- every posting ever stored, counted when first saved so cleanup never lowers it
+create table job_counts (
+  day date primary key,
+  seen bigint not null default 0,
+  matched bigint not null default 0,
+  cut bigint not null default 0,
+  emailed bigint not null default 0
+);
+
+alter table job_counts enable row level security;
+
+create or replace function count_job() returns trigger language plpgsql as $$
+begin
+  insert into job_counts values ((new.first_seen_at at time zone 'America/Chicago')::date, 1,
+    (new.emailed or new.drop_reason is not null)::int, (new.drop_reason is not null)::int, new.emailed::int)
+  on conflict (day) do update set seen = job_counts.seen + 1, matched = job_counts.matched + excluded.matched,
+    cut = job_counts.cut + excluded.cut, emailed = job_counts.emailed + excluded.emailed;
+  return null;
+end $$;
+
+create trigger seen_jobs_count after insert on seen_jobs for each row execute function count_job();

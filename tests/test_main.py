@@ -608,3 +608,24 @@ def test_title_from_the_posting_is_checked_again(world, monkeypatch):
     monkeypatch.setattr(main.fetchers, "fetch_detail", detail)
     main.check(company(), F)
     assert world["sent"] == []
+
+
+def test_place_skips_are_counted_as_cut(world):
+    world["jobs"] = [job(1, "Data Analyst", loc="Toronto, Canada")]
+    main.check(company(), {**F, "locations_blocked": ["Canada"]})
+    assert [r["drop_reason"] for r in world["saved"]] == ["location"]
+
+
+def test_heartbeat_shows_running_totals(world, monkeypatch):
+    monkeypatch.setattr(main.db, "companies", lambda: [])
+    monkeypatch.setattr(main.db, "count", lambda *a, **k: 0)
+    monkeypatch.setattr(main.db, "last_id_before", lambda when: 0)
+    monkeypatch.setattr(main.db, "failing", lambda: [])
+    monkeypatch.setattr(main.db, "prune", lambda keep: 0)
+    monkeypatch.setattr(main, "learn", lambda: "")
+    monkeypatch.setattr(main.db, "job_counts", lambda: [{"day": "2026-11-01", "seen": 1000, "matched": 30, "cut": 20, "emailed": 10},
+                                                        {"day": "2026-11-02", "seen": 500, "matched": 9, "cut": 5, "emailed": 4}])
+    bodies = []
+    monkeypatch.setattr(main.mail, "send", lambda m: bodies.append(m.get_content()))
+    main.heartbeat()
+    assert "Since Nov 01: 1,500 postings checked, 39 matched your roles, 25 cut by the rules, 14 emailed." in bodies[0]

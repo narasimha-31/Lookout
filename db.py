@@ -166,6 +166,10 @@ def last_id_before(when):
     return rows[0]["id"] if rows else 0
 
 
+def job_counts():
+    return http("GET", _url("job_counts"), headers=_headers(), params={"select": "*", "order": "day"}).json()
+
+
 def count(table, **params):
     r = http("GET", _url(table), headers=_headers("count=exact"), params={"select": "*", "limit": "1", **params})
     return int(r.headers.get("Content-Range", "*/0").split("/")[-1])
