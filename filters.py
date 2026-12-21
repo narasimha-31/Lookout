@@ -438,7 +438,7 @@ AUTO_REJECT = re.compile(r"southern company|georgia power|alabama power|mississi
 BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|bank of america)\b", re.I)
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
-TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|fp&a|accountant"
+TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
                         r"|accounting|credit|treasury|tax|auditor)\b", re.I)
 
 
