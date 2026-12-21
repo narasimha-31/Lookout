@@ -13,7 +13,8 @@ LOW_MIX = 15
 
 def data_roles(c, f):
     jobs = fetchers.fetch_list(c, FIRST_CHECK)
-    return [j for j in jobs if flt.title_ok(j.title, f) and flt.location_ok(j.location, f)]
+    return [j for j in jobs if flt.title_ok(j.title, f) and flt.location_ok(j.location, f)
+            and not flt.employer_title_drop(c["name"], j.title)]
 
 
 def review():
