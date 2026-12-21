@@ -600,6 +600,13 @@ def test_contract_role_is_tagged_in_subject(world):
     assert world["sent"] == ["[CONTRACT] New role at Acme: Data Analyst, Houston, TX"]
 
 
+def test_h1b_sponsor_is_tagged_in_subject(world):
+    world["jobs"] = [job(1)]
+    world["jd"] = {"1": "Requirements\n- 2+ years with SQL and Python\n"}
+    main.check({**company(), "h1b_new": 430}, F)
+    assert world["sent"] == ["[H-1B SPONSOR] New role at Acme: Data Analyst, Houston, TX"]
+
+
 def test_title_from_the_posting_is_checked_again(world, monkeypatch):
     world["jobs"] = [job(1, "data analyst data raleigh nc")]
     def detail(c, j):
