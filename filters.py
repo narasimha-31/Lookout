@@ -247,7 +247,8 @@ def dealbreakers(text, f):
         if BOILERPLATE.search(s):
             continue
         low = s.lower()
-        no_clearance = re.search(r"not required|no (security )?clearance", s, re.I)
+        # fair chance notices mention clearance too
+        no_clearance = re.search(r"not required|no (security )?clearance|arrest (and|or) conviction", s, re.I)
         hit = next((p for p in phrases if p in low and not (no_clearance and "clearance" in p)), None)
         # "e.g. unable to provide visas" in a note about screening is an example, not this role
         example = not re.search(r"sponsor", s, re.I) and re.search(r"\be\.?g\b|for example", s, re.I)

@@ -158,3 +158,11 @@ def test_industry_experience_required():
     preferred = "Requirements\n- SQL and Python\nPreferred Qualifications\n- Insurance industry experience\n"
     assert flt.jd_drop("Data Analyst", "Dallas, TX", preferred) is None
     assert flt.employer_title_drop("Motion Recruitment", "Insurance Data Analyst - Boston, MA") == "finance title: Insurance"
+
+
+def test_fair_chance_notice_is_not_a_clearance():
+    f = {"dealbreakers": ["security clearance"]}
+    notice = ("The Company will consider qualified applicants with arrest and conviction records in accordance with "
+              "federal, state, and local laws and/or security clearance requirements, including, as applicable:")
+    assert not flt.dealbreakers(notice, f)
+    assert flt.dealbreakers("Active security clearance required.", f)
