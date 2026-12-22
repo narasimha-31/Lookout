@@ -248,9 +248,12 @@ def dealbreakers(text, f):
     for s in _sentences(text):
         if BOILERPLATE.search(s):
             continue
+        # the agency's name is not a citizenship rule
+        s = re.sub(r"citizenship (and|&) immigration services?", "USCIS", s, flags=re.I)
         low = s.lower()
-        # fair chance notices mention clearance too
-        no_clearance = re.search(r"not required|no (security )?clearance|arrest (and|or) conviction", s, re.I)
+        # fair chance notices mention clearance too, and talen adds one about its nuclear plants to office jobs
+        no_clearance = re.search(r"not required|no (security )?clearance|arrest (and|or) conviction"
+                                 r"|roles supporting .{0,40}nuclear facilities", s, re.I)
         hit = next((p for p in phrases if p in low and not (no_clearance and "clearance" in p)), None)
         # "e.g. unable to provide visas" in a note about screening is an example, not this role
         example = not re.search(r"sponsor", s, re.I) and re.search(r"\be\.?g\b|for example", s, re.I)

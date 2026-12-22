@@ -160,6 +160,18 @@ def test_industry_experience_required():
     assert flt.employer_title_drop("Motion Recruitment", "Insurance Data Analyst - Boston, MA") == "finance title: Insurance"
 
 
+def test_uscis_and_nuclear_site_notes_are_not_requirements():
+    f = {"dealbreakers": ["security clearance", "us citizen"]}
+    for ok in ("Eligible to work in the United States in accordance with US Citizenship and Immigration Services regulations.",
+               "Please note that roles supporting Talen Energy's nuclear facilities are subject to rigorous background investigation and "
+               "security clearance requirements consistent with federal regulatory standards."):
+        assert not flt.dealbreakers(ok, f), ok
+    for bad in ("U.S. citizenship is required for this role.", "Must be a US citizen.", "This role requires an active security clearance.",
+                "This position requires security clearance at our nuclear facilities.",
+                "Must have US citizenship and be registered with US Citizenship and Immigration Services."):
+        assert flt.dealbreakers(bad, f), bad
+
+
 def test_fair_chance_notice_is_not_a_clearance():
     f = {"dealbreakers": ["security clearance"]}
     notice = ("The Company will consider qualified applicants with arrest and conviction records in accordance with "
