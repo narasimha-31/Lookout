@@ -861,3 +861,26 @@ def test_beaconhill(monkeypatch):
     assert (jobs[-1].id, jobs[-1].title, jobs[-1].location) == ("100", "BI & Reporting Analyst", "Dallas, Texas")
     monkeypatch.setattr(fetchers, "http", fake_http({"job-listings/100": Resp({"content": {"rendered": "<p>Build SQL reports.</p>"}})}, []))
     assert "Build SQL reports" in fetchers.fetch_detail({"platform": "beaconhill"}, jobs[-1])
+
+
+def test_motion(monkeypatch):
+    def page(total, start, ids):
+        data = {"total": total, "start": start, "count": 20, "data": [
+            {"id": i, "title": "Data Analyst", "url": f"https://motionrecruitment.com/tech-jobs/x/{i}",
+             "address": {"city": "Dallas", "state": "Texas", "country": "United States"},
+             "description": "<p>SQL \"and\" Tableau</p>"} for i in ids]}
+        data["data"][-1]["description"] = "$1c"
+        payload = '0:["$","div",null,{"dataSet":' + json.dumps(data) + '}]\n1b:T4,data1c:Ta,<p>R\u00e9</p>2:["x"]\n'
+        return Resp(text=f"<script>self.__next_f.push([1,{json.dumps(payload)}])</script>")
+    def pages(kw):
+        s, start = kw["params"]["specialties"], kw["params"].get("start", 0)
+        if s == "data-analyst":
+            return page(21, start, range(20) if start == 0 else [20])
+        return page(1, 0, [5])
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"motionrecruitment.com/tech-jobs": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "motion", "board": ""})
+    assert len(jobs) == 21 and len(calls) == 4
+    assert (jobs[-1].id, jobs[-1].location) == ("20", "Dallas, Texas")
+    assert fetchers.fetch_detail({"platform": "motion"}, jobs[0]) == '<p>SQL "and" Tableau</p>'
+    assert fetchers.fetch_detail({"platform": "motion"}, jobs[-1]) == "<p>R\u00e9</p>"
