@@ -229,8 +229,8 @@ def check(company, f, before=None, model=None, save=None, deep=False):
 def _posted(job):
     """The day the board first published this job and its age in days, or None."""
     raw = job.raw if isinstance(job.raw, dict) else {}
-    # greenhouse, smartrecruiters, ashby, adp
-    when = raw.get("first_published") or raw.get("releasedDate") or raw.get("publishedAt") or raw.get("postDate")
+    # greenhouse, smartrecruiters, ashby, adp, paylocity
+    when = next((raw[k] for k in ("first_published", "releasedDate", "publishedAt", "postDate", "PublishedDate") if raw.get(k)), None)
     try:
         day = datetime.fromisoformat(when).astimezone(ZoneInfo("America/Chicago")).date()
     except (TypeError, ValueError):

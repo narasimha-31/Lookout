@@ -375,3 +375,10 @@ def test_procore_as_employer_is_not_a_tool():
     assert jd_drop("Senior GRC Analyst", "Austin, TX", "Procore Technologies is the leading partner for construction. "
                    "Requirements:\n- SQL and Python for risk reporting.") is None
     assert jd_drop("Project Analyst", "Austin, TX", "Requirements:\n- Experience with Procore and SQL.")
+
+
+def test_company_intro_naming_europe_is_not_the_job_place():
+    f = {**F, "locations_blocked": ["Europe"]}
+    intro = "Sunoco LP is a leading energy infrastructure and fuel distribution master limited partnership operating across 33 countries and territories in North America, the Greater Caribbean, and Europe. " + "It moves fuel. " * 5
+    assert not abroad("2 Locations", intro + "\nTexas and other US terminals", f)
+    assert abroad("2 Locations", "Berlin, Europe\nWork with the US team", f)

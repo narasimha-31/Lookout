@@ -209,8 +209,9 @@ def abroad(location, text, f):
     names = [t for t in f["locations_allowed"] if not (len(t) == 2 and t.isupper())]
     us = _matches(names, text) or re.search(r"\bU\.?S\.?A?\b", text)
     # workday puts the full location on the first line, ", Philippines", while the body may still mention US work
-    head = text.strip().split("\n", 1)[0][:200]
-    if _matches(foreign, head) and not _us_marked(head, f):
+    head = text.strip().split("\n", 1)[0]
+    # a long first line is the company intro, not a place
+    if len(head) < 200 and _matches(foreign, head) and not _us_marked(head, f):
         return True
     return bool(_matches(foreign, text)) and not us
 
