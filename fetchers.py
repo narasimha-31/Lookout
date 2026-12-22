@@ -535,10 +535,12 @@ def _sitemap_list(c):
     urls = []
     for m in maps:
         page = index if m == f"https://{c['board']}" else http("GET", m).text
+        # akkodis puts the date before the link
+        page = re.sub(r"(<lastmod>[^<]*</lastmod>)\s*(<loc>[^<]*</loc>)", r"\2\1", page)
         urls += re.findall(r"<url>\s*<loc>(.*?)</loc>(?:(?:(?!</url>).)*?<lastmod>(.*?)</lastmod>)?", page, re.S)
     # a group-wide sitemap keeps each company under its own path
     path = (c.get("overrides") or {}).get("sitemap_path", "")
-    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/|/jb/", u) and path in u}
+    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/|/jb/|/careers/jobs/.", u) and path in u}
     # many share one regen date, the posting number breaks the tie
     num = lambda u: max(map(int, re.findall(r"\d{5,}", u)), default=0)
     urls = sorted(keep.items(), key=lambda x: (x[1], num(x[0])), reverse=True)
@@ -547,8 +549,8 @@ def _sitemap_list(c):
         # the title is the last part with letters, ".../job/plymouth/data-analyst/34088/1027..." included,
         # skipping a trailing place like ".../job/pharmacy-tech/sarasota-fl/2528697/"
         parts = [p for p in reversed(url.rstrip("/").split("/")[3:]) if re.search(r"[a-z]", p, re.I) and p.lower() not in ("job", "jobs")
-                 # robert half codes like "00750-0013547113-usen"
-                 and not re.fullmatch(r"[\d-]+[a-z]{0,4}", p, re.I)]
+                 # robert half codes like "00750-0013547113-usen", akkodis "us_en_6_971574_1654600"
+                 and not re.fullmatch(r"[\d-]+[a-z]{0,4}|us_en_[\d_]+", p, re.I)]
         parts = [p for p in parts if not GUID.fullmatch(p)] or parts
         slug = next((p for p in parts if not STATE_END.search(p)), parts[0] if parts else "")
         sep = (c.get("overrides") or {}).get("place_after")

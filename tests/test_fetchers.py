@@ -1067,3 +1067,9 @@ def test_sga(monkeypatch):
     jobs = fetchers.fetch_list({"platform": "sga", "board": ""})
     assert (jobs[0].location, jobs[0].url) == ("Dallas, TX", "https://www.sgainc.com/job-search/26-1")
     assert fetchers.fetch_detail({"platform": "sga"}, jobs[0]) == "Guidance &amp; Assistance<br>- 3+ years of SQL"
+
+
+def test_sitemap_akkodis_links(monkeypatch):
+    xml = "<urlset><url>\n<lastmod>2026-12-02</lastmod>\n<loc>https://www.x.com/en-us/careers/jobs/senior-data-analyst-oaks/us_en_6_971574_1654600</loc></url></urlset>"
+    monkeypatch.setattr(fetchers, "http", fake_http({"us.xml": Resp(text=xml)}, []))
+    assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "www.x.com/us.xml"})] == ["senior data analyst oaks"]
