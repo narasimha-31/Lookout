@@ -540,7 +540,10 @@ def _sitemap_list(c):
         urls += re.findall(r"<url>\s*<loc>(.*?)</loc>(?:(?:(?!</url>).)*?<lastmod>(.*?)</lastmod>)?", page, re.S)
     # a group-wide sitemap keeps each company under its own path
     path = (c.get("overrides") or {}).get("sitemap_path", "")
-    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/|/jb/|/careers/jobs/.", u) and path in u}
+    # small companies keep jobs under a path of their own
+    own = (c.get("overrides") or {}).get("job_path")
+    links = re.escape(own) + "." if own else r"/job/|/jobdetails/|/job-details/|/jobs/\d+/|/jb/|/careers/jobs/."
+    keep = {u: d for u, d in urls if re.search(links, u) and path in u}
     # many share one regen date, the posting number breaks the tie
     num = lambda u: max(map(int, re.findall(r"\d{5,}", u)), default=0)
     urls = sorted(keep.items(), key=lambda x: (x[1], num(x[0])), reverse=True)

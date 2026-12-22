@@ -812,6 +812,14 @@ def test_apply_link_reads_rippling_and_plain_pages(monkeypatch):
     assert "Tableau" in fetchers.from_apply_link("https://careers.upstart.com/jobs?gh_jid=8460862")
 
 
+def test_sitemap_own_job_path(monkeypatch):
+    page = ("<urlset><url><loc>https://www.w.com/about-us/careers</loc></url><url><loc>https://www.w.com/blog/gas-analyst</loc></url>"
+            "<url><loc>https://www.w.com/careers/analyst-gas-scheduling</loc></url></urlset>")
+    monkeypatch.setattr(fetchers, "http", fake_http({"www.w.com/sitemap.xml": Resp(text=page)}, []))
+    jobs = fetchers.fetch_list({"platform": "sitemap", "board": "www.w.com/sitemap.xml", "overrides": {"job_path": "/careers/"}})
+    assert [(j.title, j.url) for j in jobs] == [("analyst gas scheduling", "https://www.w.com/careers/analyst-gas-scheduling")]
+
+
 def test_builtin(monkeypatch):
     card = ('<div class="c" id="job-card-{i}" data-id="job-card"><a href="/company/x" data-id="company-title"><span>{co}</span></a>'
             '<h2><a href="/job/{slug}/{i}" data-id="job-card-title" class="t">{title}</a></h2>'
