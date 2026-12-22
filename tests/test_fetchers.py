@@ -884,3 +884,16 @@ def test_motion(monkeypatch):
     assert (jobs[-1].id, jobs[-1].location) == ("20", "Dallas, Texas")
     assert fetchers.fetch_detail({"platform": "motion"}, jobs[0]) == '<p>SQL "and" Tableau</p>'
     assert fetchers.fetch_detail({"platform": "motion"}, jobs[-1]) == "<p>R\u00e9</p>"
+
+
+def test_cybercoders(monkeypatch):
+    row = lambda i: {"Id": str(i), "JobTitleThirdParty": "Data Analyst", "JobURL": f"data-analyst-job-{i}",
+                     "City": ["Austin", "Dallas"], "StateCode": ["TX", "TX"]}
+    pages = lambda kw: Resp({"numFound": 150, "jobs": [row(i) for i in (range(100) if kw["params"]["page"] == 1 else range(100, 150))]})
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"ccv5-jobs/search": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "cybercoders", "board": ""})
+    assert len(jobs) == 150 and len(calls) == 2 and calls[0][2]["params"]["sortType"] == "date"
+    assert (jobs[0].location, jobs[0].url) == ("Austin, TX; Dallas, TX", "https://www.cybercoders.com/data-analyst-job-0")
+    monkeypatch.setattr(fetchers, "http", fake_http({"ccv5-jobs/details": Resp({"description": "<p>SQL</p>"})}, []))
+    assert fetchers.fetch_detail({"platform": "cybercoders"}, jobs[0]) == "<p>SQL</p>"
