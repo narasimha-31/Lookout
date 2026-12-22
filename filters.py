@@ -87,8 +87,7 @@ def _roles(title, f):
 
 
 def max_years(title):
-    # data engineers stay at 2 years or less, other roles take "3+"
-    return 2 if re.search(r"\bengineer", title, re.I) else 3
+    return 4
 
 
 def title_ok(title, f):

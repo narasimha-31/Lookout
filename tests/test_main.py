@@ -86,7 +86,7 @@ def test_new_matching_job_is_emailed_once(world):
 
 def test_rejected_jobs_are_saved_not_emailed(world):
     world["jobs"] = [job(1), job(2), job(3, "Welder"), job(4, loc="Pune, India")]
-    world["jd"] = {"1": "<p>4+ years of experience</p>", "2": "<p>No sponsorship available</p>"}
+    world["jd"] = {"1": "<p>5+ years of experience</p>", "2": "<p>No sponsorship available</p>"}
     assert main.check(company(), F)[:2] == (0, 4)
     assert {r["external_job_id"] for r in world["saved"]} == {"1", "2", "3", "4"}
     assert not any(r["emailed"] for r in world["saved"])
@@ -94,21 +94,21 @@ def test_rejected_jobs_are_saved_not_emailed(world):
 
 def test_experience_cutoff(world):
     world["jobs"] = [job(1), job(2), job(3)]
-    world["jd"] = {"1": "<p>4-6 years of experience</p>", "2": "<p>1-3 years of experience with SQL</p>",
+    world["jd"] = {"1": "<p>5-7 years of experience</p>", "2": "<p>1-3 years of experience with SQL</p>",
                    "3": "<p>2+ years of experience with Tableau</p>"}
     assert main.check(company(), F)[0] == 2
 
 
-def test_every_role_caps_at_three_years(world):
+def test_every_role_caps_at_four_years(world):
     world["jobs"] = [job(1, "Data Engineer"), job(2, "Data Engineer II"), job(3, "Data Analyst")]
-    world["jd"] = {"1": "<p>3 years of experience with SQL</p>", "2": "<p>2 years of experience with SQL</p>",
-                   "3": "<p>3+ years of experience with SQL</p>"}
+    world["jd"] = {"1": "<p>5 years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
+                   "3": "<p>4+ years of experience with SQL</p>"}
     assert main.check(company(), F)[0] == 2
 
 
-def test_senior_titles_cap_at_three_years(world):
+def test_senior_titles_cap_at_four_years(world):
     world["jobs"] = [job(1, "Senior Data Analyst"), job(2, "Sr. Analytics Analyst"), job(3, "Senior Data Engineer")]
-    world["jd"] = {"1": "<p>4+ years of experience with SQL</p>", "2": "<p>3 years of experience with SQL</p>",
+    world["jd"] = {"1": "<p>5+ years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
                    "3": "<p>Great team, SQL daily</p>"}
     # no years stated still goes out, the reader may have missed them
     assert main.check(company(), {**F, "title_exclude": []})[0] == 2
