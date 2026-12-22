@@ -846,3 +846,18 @@ def test_collabera(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"post=1": Resp(text=page)}, []))
     assert "Build SQL reports" in fetchers.fetch_detail({"platform": "collabera"}, jobs[0])
     assert "Apply Now" not in fetchers.fetch_detail({"platform": "collabera"}, jobs[0])
+
+
+def test_beaconhill(monkeypatch):
+    row = lambda i, t: {"id": i, "link": f"https://bhsg.com/jobs/job/{i}/", "title": {"rendered": t},
+                        "meta": {"_job_location": "Dallas, Texas"}}
+    page1 = [row(i, "Data Analyst") for i in range(100)]
+    page2 = [row(100, "BI &#038; Reporting Analyst")]
+    pages = lambda kw: Resp(page2 if kw["params"]["page"] == 2 else page1)
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job-listings": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "beaconhill", "board": ""})
+    assert len(jobs) == 101 and len(calls) == 2
+    assert (jobs[-1].id, jobs[-1].title, jobs[-1].location) == ("100", "BI & Reporting Analyst", "Dallas, Texas")
+    monkeypatch.setattr(fetchers, "http", fake_http({"job-listings/100": Resp({"content": {"rendered": "<p>Build SQL reports.</p>"}})}, []))
+    assert "Build SQL reports" in fetchers.fetch_detail({"platform": "beaconhill"}, jobs[-1])

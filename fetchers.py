@@ -1103,17 +1103,32 @@ def _collabera_detail(c, job):
     return page[start + len('card-body dots_point">'):page.rfind("</div>", start, end if end > 0 else len(page))]
 
 
+def _beaconhill_list(c):
+    jobs = []
+    for n in range(1, 30):
+        rows = http("GET", "https://bhsg.com/jobs/wp-json/wp/v2/job-listings",
+                    params={"per_page": 100, "page": n, "_fields": "id,link,title,meta._job_location"}).json()
+        jobs += [Job(str(r["id"]), html.unescape(r["title"]["rendered"]).strip(),
+                     (r.get("meta") or {}).get("_job_location") or "", r["link"]) for r in rows]
+        if len(rows) < 100 or (c.get("newest") and len(jobs) >= c["newest"]):
+            break
+    return jobs
+
+def _beaconhill_detail(c, job):
+    return http("GET", f"https://bhsg.com/jobs/wp-json/wp/v2/job-listings/{job.id}",
+                params={"_fields": "content"}).json()["content"]["rendered"]
+
 LIST = {"greenhouse": _greenhouse_list, "lever": _lever_list, "ashby": _ashby_list, "workday": _workday_list,
         "ukg": _ukg_list, "workable": _workable_list, "oracle": _oracle_list, "smartrecruiters": _smartrecruiters_list,
         "consider": _consider_list, "getro": _getro_list, "jibe": _jibe_list, "eightfold": _eightfold_list,
         "rss": _rss_list, "amazon": _amazon_list, "phenom": _phenom_list, "sfxml": _sfxml_list, "bamboohr": _bamboohr_list, "sitemap": _sitemap_list, "icims": _icims_list, "rippling": _rippling_list, "selectminds": _selectminds_list,
-        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
+        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "beaconhill": _beaconhill_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
 DETAIL = {"greenhouse": _greenhouse_detail, "lever": _lever_detail, "ashby": _ashby_detail, "workday": _workday_detail,
           "ukg": _ukg_detail, "workable": _workable_detail, "oracle": _oracle_detail,
           "smartrecruiters": _smartrecruiters_detail, "consider": _consider_detail, "getro": _getro_detail,
           "jibe": _jibe_detail, "eightfold": _eightfold_detail, "rss": _rss_detail,
           "amazon": _amazon_detail, "phenom": _phenom_detail, "sfxml": _sfxml_detail, "bamboohr": _bamboohr_detail, "sitemap": _sitemap_detail, "icims": _icims_detail, "rippling": _rippling_detail, "selectminds": _selectminds_detail,
-          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
+          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "beaconhill": _beaconhill_detail, "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
 
 
 def fetch_list(company, newest=None):
