@@ -996,3 +996,15 @@ def test_wpjb(monkeypatch):
     page = '<script type="application/ld+json">{"@type": "JobPosting", "description": "<p>SQL<\\/p>"}</script>'
     monkeypatch.setattr(fetchers, "http", fake_http({"data-analyst-61626086": Resp(text=page)}, []))
     assert fetchers.fetch_detail({"platform": "wpjb"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_s3(monkeypatch):
+    data = ('[{"id":"249017","slug":"business-analyst-249017","title":"Business Analyst &amp; BI","summary":"x",'
+            '"city":"McLean","state":"Virginia","countryName":"United States","postedAt":"2026-12-17"}]')
+    page = f"<script>self.__next_f.push([1,{json.dumps('5:' + data)}])</script>"
+    resp = Resp(text=page)
+    resp.content = page.encode()
+    monkeypatch.setattr(fetchers, "http", fake_http({"strategicstaff.com/careers/jobs/": resp}, []))
+    jobs = fetchers.fetch_list({"platform": "s3", "board": ""})
+    assert [(j.id, j.title, j.location, j.url) for j in jobs] == [
+        ("249017", "Business Analyst & BI", "McLean, Virginia, United States", "https://strategicstaff.com/careers/job/business-analyst-249017/")]
