@@ -129,6 +129,12 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     # same list as last time means nothing new
     if fingerprint == (before or {}).get("ids_hash"):
         return 0, len(jobs), fingerprint
+    # some wordpress sites reupload every job under a new id a few times a day
+    if company["platform"] == "wpjobs":
+        known = db.seen_urls(company["id"], [j.url for j in jobs])
+        listed, jobs = len(jobs), [j for j in jobs if j.url not in known]
+    else:
+        listed = len(jobs)
 
     blank = [j.id for j in jobs if not j.title]
     if blank:
@@ -210,7 +216,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
         mail.send(mail.job_email(label, job, jd, flags, first_seen, fit=fit_line, key=f"{company['id']}:{job.id}", tags=tags))
         db.save_jobs([_row(company, job, emailed=True, repost=repost, description=text[:fit.TEXT_CHARS], score=score)])
         sent += 1
-    return sent, len(jobs), fingerprint
+    return sent, listed, fingerprint
 
 
 def _detail(company, job):
@@ -355,9 +361,12 @@ def learn():
     reacted = mail.reactions()
     jobs = db.emailed(list(reacted))
     before = {f"{r['company_id']}:{r['external_job_id']}": r["label"] for r in db.lessons()}
+    # a delete over a dead link says nothing about the job
+    dead_links = {c["id"] for c in db.companies() if (c.get("overrides") or {}).get("no_lessons")}
     new = [{"company_id": row["company_id"], "external_job_id": row["external_job_id"], "title": row["title"],
             "description": row["description"], "label": label, "source": "star" if label > 0 else "trash", "fit": row["fit"]}
-           for key, label in reacted.items() if (row := jobs.get(key)) and before.get(key) != label]
+           for key, label in reacted.items() if (row := jobs.get(key)) and before.get(key) != label
+           and row["company_id"] not in dead_links]
     db.save_lessons(new)
     every = db.lessons()
     model = fit.train([(r["title"] or "", r["description"] or "", r["label"]) for r in every])

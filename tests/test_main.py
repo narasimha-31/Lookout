@@ -50,6 +50,16 @@ def company(cid=1, first_run_done=True):
     return {"id": cid, "name": "Acme", "platform": "greenhouse", "first_run_done": first_run_done, "overrides": {}}
 
 
+def test_reuploaded_job_is_not_mailed_again(world, monkeypatch):
+    monkeypatch.setattr(main.db, "seen_urls", lambda cid, urls: {r["url"] for r in world["saved"]} & set(urls))
+    board = {**company(), "platform": "wpjobs"}
+    world["jobs"] = [job(1)]
+    assert main.check(board, F)[0] == 1
+    world["jobs"] = [Job("2", "Data Analyst", "Houston, TX", "https://x/1"), job(3)]
+    assert main.check(board, F)[0] == 1
+    assert [r["external_job_id"] for r in world["saved"]] == ["1", "3"]
+
+
 def job(i, title="Data Analyst", loc="Houston, TX"):
     return Job(str(i), title, loc, f"https://x/{i}")
 
@@ -341,8 +351,10 @@ def test_learn_saves_lessons_and_reports_agreement(monkeypatch):
            + [{"company_id": 2, "external_job_id": f"b{i}", "title": "Research Engineer", "description": "phd physics",
                "label": -1, "fit": None} for i in range(25)])
     saved, models = [], []
-    monkeypatch.setattr(main.mail, "reactions", lambda: {"1:a": 1, "1:b": -1})
+    monkeypatch.setattr(main.mail, "reactions", lambda: {"1:a": 1, "1:b": -1, "3:c": -1})
+    monkeypatch.setattr(main.db, "companies", lambda: [company(), {**company(3), "overrides": {"no_lessons": True}}])
     monkeypatch.setattr(main.db, "emailed", lambda keys: {
+        "3:c": {"company_id": 3, "external_job_id": "c", "title": "Data Analyst", "description": "sql", "fit": 0.9},
         "1:a": {"company_id": 1, "external_job_id": "a", "title": "BI Analyst", "description": "power bi", "fit": 0.9},
         "1:b": {"company_id": 1, "external_job_id": "b", "title": "Consultant", "description": "client lead", "fit": 0.8}})
     monkeypatch.setattr(main.db, "lessons", lambda: old + saved)

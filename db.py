@@ -91,6 +91,16 @@ def _quote(value):
 
 
 def seen_ids(company_id, ids):
+    return _seen(company_id, "external_job_id", ids)
+
+
+def seen_urls(company_id, urls):
+    # an address can be used again by a later job, so only the last 60 days count
+    since = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
+    return _seen(company_id, "url", urls, first_seen_at=f"gt.{since}")
+
+
+def _seen(company_id, column, ids, **where):
     seen, chunks, cur = set(), [], []
     # look up only these ids, postgrest caps replies at 1000 rows; keep urls short
     for x in ids:
@@ -102,9 +112,9 @@ def seen_ids(company_id, ids):
         chunks.append(cur)
     for chunk in chunks:
         rows = http("GET", _url("seen_jobs"), headers=_headers(), params={
-            "select": "external_job_id", "company_id": f"eq.{company_id}",
-            "external_job_id": f"in.({','.join(chunk)})"}).json()
-        seen |= {r["external_job_id"] for r in rows}
+            "select": column, "company_id": f"eq.{company_id}",
+            column: f"in.({','.join(chunk)})", **where}).json()
+        seen |= {r[column] for r in rows}
     return seen
 
 

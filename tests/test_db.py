@@ -25,6 +25,15 @@ def test_prune_keeps_matching_titles(monkeypatch):
     assert deleted == ["in.(1)"]
 
 
+def test_seen_urls_only_counts_recent(monkeypatch):
+    asked = []
+    monkeypatch.setattr(db, "http", lambda m, u, **kw: asked.append(kw["params"]) or Resp([{"url": "https://x/1"}]))
+    monkeypatch.setattr(db, "_headers", lambda prefer=None: {})
+    monkeypatch.setenv("SUPABASE_URL", "http://x")
+    assert db.seen_urls(7, ["https://x/1", "https://x/2"]) == {"https://x/1"}
+    assert asked[0]["url"] == 'in.("https://x/1","https://x/2")' and asked[0]["first_seen_at"].startswith("gt.")
+
+
 def test_seen_ids_chunks_and_quotes(monkeypatch):
     calls = []
 
