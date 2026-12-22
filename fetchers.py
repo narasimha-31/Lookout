@@ -1112,11 +1112,16 @@ def _wp_type(c):
 def _wpjobs_list(c):
     # wordpress job manager sites, board is the site address
     jobs = []
-    for n in range(1, 30):
+    for n in range(1, 200):
         rows = http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}",
-                    params={"per_page": 100, "page": n, "_fields": "id,link,title,meta._job_location"}).json()
-        jobs += [Job(str(r["id"]), html.unescape(r["title"]["rendered"]).strip(),
-                     (r.get("meta") or {}).get("_job_location") or "", r["link"]) for r in rows]
+                    params={"per_page": 100, "page": n, "_fields": "id,link,title,slug,meta._job_location"}).json()
+        for r in rows:
+            title = html.unescape(r["title"]["rendered"]).strip()
+            where = (r.get("meta") or {}).get("_job_location") or ""
+            # some only name the place in the slug, "order-picker-lexington-ky"
+            rest = (r.get("slug") or "")[len(re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")) + 1:]
+            m = not where and re.fullmatch(r"([a-z-]+)-([a-z]{2})", rest)
+            jobs.append(Job(str(r["id"]), title, f"{m[1].replace('-', ' ').title()}, {m[2].upper()}" if m else where, r["link"]))
         if len(rows) < 100 or (c.get("newest") and len(jobs) >= c["newest"]):
             break
     return jobs

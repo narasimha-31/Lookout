@@ -863,6 +863,9 @@ def test_wpjobs(monkeypatch):
     calls = []
     monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job": lambda kw: Resp([row(1, "Data Analyst")])}, calls))
     fetchers.fetch_list({"platform": "wpjobs", "board": "hirewell.com", "overrides": {"wp_type": "job"}})
+    monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job": lambda kw: Resp([
+        {"id": 7, "link": "l", "title": {"rendered": "Supply Chain Analyst"}, "slug": "supply-chain-analyst-fort-worth-tx", "meta": []}])}, []))
+    assert fetchers.fetch_list({"platform": "wpjobs", "board": "staffmark.com", "overrides": {"wp_type": "job"}})[0].location == "Fort Worth, TX"
     assert calls[0][1] == "https://hirewell.com/wp-json/wp/v2/job"
 
 
