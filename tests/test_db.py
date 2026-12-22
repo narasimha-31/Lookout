@@ -75,3 +75,26 @@ def test_vc_check_sees_jobs_sent_from_the_company_board(monkeypatch):
     monkeypatch.setattr(db, "http", lambda method, url, **kw: calls.append(kw["params"]) or Resp([{"id": 7}]))
     assert db.vc_emailed("8970672002")
     assert calls == [{"select": "id", "emailed": "eq.true", "url": "like.*8970672002*", "limit": "1"}]
+
+
+class Reply:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def json(self):
+        return self.rows
+
+
+def test_reads_past_1000_rows(monkeypatch):
+    rows = [{"company_id": i, "name": f"C{i}", "board": f"b{i}"} for i in range(1030)]
+
+    def http(method, url, headers=None, params=None):
+        start = int((params or {}).get("offset", 0))
+        return Reply(rows[start:start + 1000])
+
+    monkeypatch.setattr(db, "http", http)
+    monkeypatch.setattr(db, "_headers", lambda prefer=None: {})
+    monkeypatch.setenv("SUPABASE_URL", "http://x")
+    assert len(db.all_health()) == 1030
+    assert "c1029" in db.known() and "b1029" in db.known()
+    assert len(db.companies()) == 1030

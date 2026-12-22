@@ -29,7 +29,7 @@ def _url(table):
 
 
 def companies():
-    return http("GET", _url("companies"), headers=_headers(), params={"active": "eq.true", "order": "id"}).json()
+    return _all("companies", active="eq.true", order="id")
 
 
 def filters():
@@ -46,16 +46,19 @@ def fit_model():
         return None
 
 
-def lessons():
+def _all(table, **params):
     # postgrest caps a reply at 1000 rows, so page through all of them
     out = []
     while True:
-        rows = http("GET", _url("lessons"), headers=_headers(), params={
-            "select": "company_id,external_job_id,title,description,label,fit,created_at",
-            "order": "id", "limit": "1000", "offset": str(len(out))}).json()
+        rows = http("GET", _url(table), headers=_headers(), params={
+            **params, "limit": "1000", "offset": str(len(out))}).json()
         out += rows
         if len(rows) < 1000:
             return out
+
+
+def lessons():
+    return _all("lessons", select="company_id,external_job_id,title,description,label,fit,created_at", order="id")
 
 
 def save_lessons(rows):
@@ -227,7 +230,7 @@ def failing():
 
 
 def all_health():
-    return {r["company_id"]: r for r in http("GET", _url("company_health"), headers=_headers()).json()}
+    return {r["company_id"]: r for r in _all("company_health", order="company_id")}
 
 
 def save_health(rows):
@@ -248,7 +251,7 @@ def inbox(company_id):
 
 def known():
     """Lowercased names and boards of every company on record, on or off."""
-    rows = http("GET", _url("companies"), headers=_headers(), params={"select": "name,board"}).json()
+    rows = _all("companies", select="name,board", order="id")
     return {r["name"].lower() for r in rows} | {r["board"].lower() for r in rows}
 
 
