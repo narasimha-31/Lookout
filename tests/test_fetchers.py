@@ -897,3 +897,17 @@ def test_cybercoders(monkeypatch):
     assert (jobs[0].location, jobs[0].url) == ("Austin, TX; Dallas, TX", "https://www.cybercoders.com/data-analyst-job-0")
     monkeypatch.setattr(fetchers, "http", fake_http({"ccv5-jobs/details": Resp({"description": "<p>SQL</p>"})}, []))
     assert fetchers.fetch_detail({"platform": "cybercoders"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_judge(monkeypatch):
+    hit = lambda i: {"jobOrderId": i, "title": "Data Analyst ", "location": "Dallas, TX", "description": "<p>SQL</p>"}
+    def pages(kw):
+        n = kw["json"]["payload"]["page"]
+        return Resp(json.dumps({"total": 25, "size": 20, "hits": [hit(i) for i in (range(20) if n == 0 else range(20, 25))]}))
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"jdg_get_jobs": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "judge", "board": ""})
+    assert len(jobs) == 25 and len(calls) == 2
+    assert calls[0][2]["json"]["payload"]["categories"] == ["InformationTechnology", "Distribution"]
+    assert (jobs[0].title, jobs[0].url) == ("Data Analyst", "https://www.judge.com/jobs/details/0/")
+    assert fetchers.fetch_detail({"platform": "judge"}, jobs[0]) == "<p>SQL</p>"
