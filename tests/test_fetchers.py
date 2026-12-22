@@ -831,11 +831,11 @@ def test_builtin(monkeypatch):
 def test_builtin_many_locations(monkeypatch):
     card = ('<div class="c" id="job-card-5" data-id="job-card"><h2><a href="/job/a/5" data-id="job-card-title">Data Analyst</a></h2>'
             '<i class="fa-regular fa-location-dot fs-xs"></i></div> <div><span class="font-barlow text-gray-04 z-1" data-bs-title="'
-            '&lt;div class=&#x27;text-truncate&#x27;&gt;Plano, TX, USA&lt;/div&gt;&lt;div class=&#x27;text-truncate&#x27;&gt;Boston, MA, USA&lt;/div&gt;'
+            '&lt;div class=&#x27;text-truncate&#x27;&gt;Plano Oriente, Chihuahua, MEX&lt;/div&gt;&lt;div class=&#x27;text-truncate&#x27;&gt;Dallas, TX, USA&lt;/div&gt;&lt;div class=&#x27;text-truncate&#x27;&gt;Boston, MA, USA&lt;/div&gt;'
             '">2 Locations </span></div><i class="fa-sack-dollar"></i><span class="font-barlow text-gray-04">62K-82K Annually</span>')
-    monkeypatch.setattr(fetchers, "http", fake_http({"builtin.com/jobs/data-analytics": Resp(text=card)}))
+    monkeypatch.setattr(fetchers, "http", fake_http({"builtin.com/jobs/data-analytics": Resp(text=card)}, []))
     jobs = fetchers.fetch_list({"platform": "builtin", "board": "data-analytics"})
-    assert [j.location for j in jobs] == ["Plano, TX, USA; Boston, MA, USA"]
+    assert [j.location for j in jobs] == ["Dallas, TX, USA; Boston, MA, USA"]
 
 
 def test_collabera(monkeypatch):

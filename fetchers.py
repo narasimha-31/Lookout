@@ -1077,8 +1077,9 @@ def _builtin_list(c):
                     continue
                 co = re.search(r'data-id="company-title"[^>]*><span>([^<]+)<', card)
                 where = re.search(r'fa-location-dot.*?<span class="font-barlow text-gray-04([^>]*)>([^<]+)<', card, re.S)
-                # jobs in several places list them in a tooltip
+                # jobs in several places list them in a tooltip, plano tx can show up as mexico
                 many = re.findall(r">([^<>]+)</div>", html.unescape(where[1])) if where else []
+                many = [x for x in many if x.endswith("USA")] or many
                 jobs[m[2]] = Job(m[2], html.unescape(m[3]).strip(), "; ".join(many) or (html.unescape(where[2]).strip() if where else ""),
                                  f"https://builtin.com{m[1]}", None, html.unescape(co[1]).strip() if co else "")
             if f"page={n + 1}" not in page:
