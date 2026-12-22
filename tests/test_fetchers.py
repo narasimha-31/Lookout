@@ -1091,3 +1091,22 @@ def test_sitemap_akkodis_links(monkeypatch):
     xml = "<urlset><url>\n<lastmod>2026-12-02</lastmod>\n<loc>https://www.x.com/en-us/careers/jobs/senior-data-analyst-oaks/us_en_6_971574_1654600</loc></url></urlset>"
     monkeypatch.setattr(fetchers, "http", fake_http({"us.xml": Resp(text=xml)}, []))
     assert [j.title for j in fetchers.fetch_list({"platform": "sitemap", "board": "www.x.com/us.xml"})] == ["senior data analyst oaks"]
+
+
+def test_adp(monkeypatch):
+    def row(i):
+        return {"itemID": f"{i}_1", "requisitionTitle": "Data Analyst ", "postDate": f"2026-12-{i + 1:02}T00:00:00",
+                "requisitionLocations": [{"nameCode": {"shortName": " Houston, TX, US"}}],
+                "customFieldGroup": {"stringFields": [{"nameCode": {"codeValue": "ExternalJobID"}, "stringValue": f"60{i}"}]}}
+
+    def reply(kw):
+        rows = [row(i) for i in range(21)][kw["params"]["$skip"]:][:20]
+        return Resp({"jobRequisitions": rows, "meta": {"totalNumber": 21}})
+    monkeypatch.setattr(fetchers, "http", fake_http({"job-requisitions/20_1": Resp({"requisitionDescription": "<p>SQL</p>"}),
+                                                     "job-requisitions": reply}, []))
+    c = {"platform": "adp", "board": "abc"}
+    jobs = fetchers.fetch_list(c)
+    assert len(jobs) == 21
+    assert (jobs[0].title, jobs[0].location) == ("Data Analyst", "Houston, TX, US")
+    assert jobs[0].url.endswith("?cid=abc&ccId=19000101_000001&lang=en_US&jobId=6020")
+    assert fetchers.fetch_detail(c, jobs[0]) == "<p>SQL</p>"
