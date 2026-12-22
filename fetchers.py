@@ -709,6 +709,13 @@ def _sfxml_detail(c, job):
 
 
 def _paylocity_list(c):
+    if "/" not in c["board"]:
+        # a bare guid is the feed companies embed on their own site
+        posts = http("GET", f"https://recruiting.paylocity.com/recruiting/v2/api/feed/jobs/{c['board']}").json().get("jobs") or []
+        where = lambda p: ", ".join(p[k] for k in ("city", "state") if p.get(k)) or p.get("locationDisplayName") or p.get("name") or ""
+        return [Job(str(p["jobId"]), p["title"], where(p.get("jobLocation") or {}),
+                    f"https://recruiting.paylocity.com/Recruiting/Jobs/Details/{p['jobId']}", {"publishedAt": p.get("publishedDate")})
+                for p in sorted(posts, key=lambda p: p.get("publishedDate") or "", reverse=True)]
     # board is the guid/name part of recruiting.paylocity.com/recruiting/jobs/All/<guid>/<name>
     page = http("GET", f"https://recruiting.paylocity.com/recruiting/jobs/All/{c['board']}", headers={"Accept": "text/html"}).text
     data = json.loads(re.search(r"window\.pageData\s*=\s*(\{.*?\});\s*\n", page, re.S).group(1))
@@ -1405,17 +1412,37 @@ def _adp_detail(c, job):
     return data.get("requisitionDescription") or ""
 
 
+def _eog_list(c):
+    page = http("GET", "https://careers.eogresources.com/process_jobsearch.asp", headers={"Accept": "text/html"}).text
+    rows = re.findall(r'class="coloredlink bold"\s+href="jobdetails\.asp\?jo_num=(\d+)[^"]*">(.*?)</a>\s*<div[^>]*>(.*?)</div>', page, re.S)
+    return [Job(n, html.unescape(title.strip()), " ".join(where.split()), f"https://careers.eogresources.com/jobdetails.asp?jo_num={n}")
+            for n, title, where in rows]
+
+
+def _eog_detail(c, job):
+    page = http("GET", job.url, headers={"Accept": "text/html"}).text
+    # their json has raw line breaks in it
+    m = re.search(r'"description"\s*:\s*("(?:[^"\\]|\\.)*")', page)
+    return json.loads(m[1], strict=False) if m else ""
+
+
+def _applicantstack_list(c):
+    page = http("GET", f"https://{c['board']}.applicantstack.com/x/openings", headers={"Accept": "text/html"}).text
+    rows = re.findall(r'<a href="([^"]+/x/detail/(\w+))">(.*?)</a></td><td[^>]*>(.*?)</td>', page, re.S)
+    return [Job(jid, html.unescape(title.strip()), html.unescape(where.strip()), url) for url, jid, title, where in rows]
+
+
 LIST = {"greenhouse": _greenhouse_list, "lever": _lever_list, "ashby": _ashby_list, "workday": _workday_list,
         "ukg": _ukg_list, "workable": _workable_list, "oracle": _oracle_list, "smartrecruiters": _smartrecruiters_list,
         "consider": _consider_list, "getro": _getro_list, "jibe": _jibe_list, "eightfold": _eightfold_list,
         "rss": _rss_list, "amazon": _amazon_list, "phenom": _phenom_list, "sfxml": _sfxml_list, "bamboohr": _bamboohr_list, "sitemap": _sitemap_list, "icims": _icims_list, "rippling": _rippling_list, "selectminds": _selectminds_list,
-        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "catsone": _catsone_list, "calance": _calance_list, "solomonpage": _solomonpage_list, "wpjb": _wpjb_list, "s3": _s3_list, "vaco": _vaco_list, "burtch": _burtch_list, "sga": _sga_list, "snaphop": _snaphop_list, "rmk": _rmk_list, "adp": _adp_list}
+        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "catsone": _catsone_list, "calance": _calance_list, "solomonpage": _solomonpage_list, "wpjb": _wpjb_list, "s3": _s3_list, "vaco": _vaco_list, "burtch": _burtch_list, "sga": _sga_list, "snaphop": _snaphop_list, "rmk": _rmk_list, "adp": _adp_list, "eog": _eog_list, "applicantstack": _applicantstack_list}
 DETAIL = {"greenhouse": _greenhouse_detail, "lever": _lever_detail, "ashby": _ashby_detail, "workday": _workday_detail,
           "ukg": _ukg_detail, "workable": _workable_detail, "oracle": _oracle_detail,
           "smartrecruiters": _smartrecruiters_detail, "consider": _consider_detail, "getro": _getro_detail,
           "jibe": _jibe_detail, "eightfold": _eightfold_detail, "rss": _rss_detail,
           "amazon": _amazon_detail, "phenom": _phenom_detail, "sfxml": _sfxml_detail, "bamboohr": _bamboohr_detail, "sitemap": _sitemap_detail, "icims": _icims_detail, "rippling": _rippling_detail, "selectminds": _selectminds_detail,
-          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "catsone": _catsone_detail, "calance": _calance_detail, "wpjb": _wpjb_detail, "s3": _wpjb_detail, "vaco": _vaco_detail, "burtch": lambda c, job: job.raw.get("description") or "", "sga": _sga_detail, "solomonpage": lambda c, job: job.raw.get("description") or "", "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail, "adp": _adp_detail}
+          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "catsone": _catsone_detail, "calance": _calance_detail, "wpjb": _wpjb_detail, "s3": _wpjb_detail, "vaco": _vaco_detail, "burtch": lambda c, job: job.raw.get("description") or "", "sga": _sga_detail, "solomonpage": lambda c, job: job.raw.get("description") or "", "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail, "adp": _adp_detail, "eog": _eog_detail, "applicantstack": _sitemap_detail}
 
 
 def fetch_list(company, newest=None):

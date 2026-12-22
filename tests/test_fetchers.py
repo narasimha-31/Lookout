@@ -1110,3 +1110,29 @@ def test_adp(monkeypatch):
     assert (jobs[0].title, jobs[0].location) == ("Data Analyst", "Houston, TX, US")
     assert jobs[0].url.endswith("?cid=abc&ccId=19000101_000001&lang=en_US&jobId=6020")
     assert fetchers.fetch_detail(c, jobs[0]) == "<p>SQL</p>"
+
+
+def test_paylocity_feed(monkeypatch):
+    feed = {"jobs": [{"jobId": 5, "title": "Data Analyst", "publishedDate": "2026-12-15T15:08:41Z",
+                      "jobLocation": {"name": "HQ", "city": "Houston", "state": "TX"}}]}
+    monkeypatch.setattr(fetchers, "http", fake_http({"feed/jobs/abc": Resp(feed)}, []))
+    j = fetchers.fetch_list({"platform": "paylocity", "board": "abc"})[0]
+    assert (j.id, j.location, j.url[-10:]) == ("5", "Houston, TX", "/Details/5")
+
+
+def test_eog(monkeypatch):
+    row = ('<a class="coloredlink bold"  href="jobdetails.asp?jo_num=12&apply=yes&">Risk Analyst</a>\n'
+           '<div class="col-md-12 thinrow " >\n Houston, TX\n </div>')
+    detail = '"title" : "Risk Analyst", "description" : "Uses \\"SQL\\"\n daily", "x": 1'
+    monkeypatch.setattr(fetchers, "http", fake_http({"jobsearch": Resp(text=row), "jo_num=12": Resp(text=detail)}, []))
+    c = {"platform": "eog", "board": "careers.eogresources.com"}
+    j = fetchers.fetch_list(c)[0]
+    assert (j.id, j.title, j.location) == ("12", "Risk Analyst", "Houston, TX")
+    assert fetchers.fetch_detail(c, j) == 'Uses "SQL"\n daily'
+
+
+def test_applicantstack(monkeypatch):
+    row = '<td class=""><a href="https://x.applicantstack.com/x/detail/a2">Sales &amp; Data Intern</a></td><td class="">Norman, OK</td>'
+    monkeypatch.setattr(fetchers, "http", fake_http({"x/openings": Resp(text=row)}, []))
+    j = fetchers.fetch_list({"platform": "applicantstack", "board": "x"})[0]
+    assert (j.id, j.title, j.location) == ("a2", "Sales & Data Intern", "Norman, OK")
