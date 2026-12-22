@@ -326,6 +326,13 @@ FINANCE_EXP = re.compile(r"experience\b.{0,60}\b(finance|accounting|financial (a
 FINANCE_TEAM = re.compile(r"\b(work|sit|be) (in|on|within)\b.{0,25}?\b(model risk management|model validation|fp&a|financial planning (and|&) analysis"
                           r"|treasury|accounting|investment operations|tax|audit) (function|team|group|department)"
                           r"|\bjoin (our|the)\b.{0,25}?\b(model risk management|fp&a|treasury|accounting|investment operations|tax|audit) (function|team|group)", re.I)
+# tools do not make up for a required industry
+INDUSTRY = r"(insurance|reinsurance|p&c|property (and|&) casualty|banking|financial services|mortgage)"
+INDUSTRY_EXP = re.compile(rf"experience (in|with|within|working (in|for|with)|across)\b.{{0,40}}\b{INDUSTRY}\b"
+                          rf"|\b{INDUSTRY}( industry| domain| sector)?,? (or {INDUSTRY} )?(industry |domain |sector )?experience\b", re.I)
+# one industry among other choices is not a requirement
+OTHER_FIELDS = re.compile(r"\bor (an? )?(another|other|related|similar|comparable)\b|regulated|technology|saas|consulting|analytics|e-commerce"
+                          r"|customer service|energy|oil and gas|retail|healthcare", re.I)
 DATA_TOOLS = re.compile(r"\bsql\b|python|power bi|tableau|looker|\bbi\b|business intelligence|data pipelines?|\betl\b|\bdbt\b|snowflake"
                         r"|databricks|(?-i:Spark)|pandas", re.I)
 DATA_TITLE = re.compile(r"\bdata\b|automation|\bbi\b|business intelligence|analytics|engineer|developer|\bsystems?\b", re.I)
@@ -462,7 +469,7 @@ FINANCE_EMPLOYER = re.compile(
     r"|mercer|oliver wyman|guy carpenter|preqin|aperio)\b", re.I)
 FINANCE_TITLE = re.compile(
     r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
-    r"|accounting|accountant|audit|auditor|compliance|regulatory reporting|financial reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
+    r"|accounting|accountant|audit|auditor|insurance|reinsurance|compliance|regulatory reporting|financial reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
     re.I)
 ASK_HEAD = re.compile(r"(required|basic|minimum|must[- ]haves?|qualifications|requirements|what you('ll)? (bring|need|have)"
                       r"|who you are|about you|your (experience|background|skills)|skills|education|experience)\b", re.I)
@@ -555,6 +562,8 @@ def jd_drop(title, location, text):
     if LABOR_CERT.search(text) or ("multiple positions available" in text.lower() and "#li-dni" in text.lower()):
         return "labor certification ad"
     for x in lines:
+        if INDUSTRY_EXP.search(x) and not OTHER_FIELDS.search(x):
+            return f"industry experience: {x[:120]}"
         if (YEARS.search(x) and FUNCTION_YEARS.search(x)) or FUNCTION_TOOLS.search(x):
             return f"function years: {x[:120]}"
     return None

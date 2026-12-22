@@ -147,3 +147,14 @@ def test_energy_keeps_risk_and_pricing():
     assert flt.employer_title_drop("Vistra Energy", "Energy Risk Analyst") is None
     assert flt.employer_title_drop("NRG Energy", "Credit Analyst") == "finance title: Credit"
     assert flt.employer_title_drop("Acme", "Pricing Analyst") == "finance title: Pricing"
+
+
+def test_industry_experience_required():
+    jd = ("Required Skills & Experience\n- 3+ years of experience in a Data Analyst role\n"
+          "- Prior experience working in the insurance industry is required\n- Strong SQL and Power BI skills\n")
+    assert flt.jd_drop("Data Analyst", "Boston, MA", jd).startswith("industry experience")
+    banking = "Requirements\n- 2 years of SQL experience\n- Banking or financial services experience required\n"
+    assert flt.jd_drop("Data Analyst", "Dallas, TX", banking).startswith("industry experience")
+    preferred = "Requirements\n- SQL and Python\nPreferred Qualifications\n- Insurance industry experience\n"
+    assert flt.jd_drop("Data Analyst", "Dallas, TX", preferred) is None
+    assert flt.employer_title_drop("Motion Recruitment", "Insurance Data Analyst - Boston, MA") == "finance title: Insurance"
