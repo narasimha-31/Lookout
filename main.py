@@ -212,11 +212,30 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             score = score if score is None else min(1.0, score + 0.1)
             fit_line = f"{round(score * 100)}% (raised for Texas or energy)" if score is not None else fit_line
             flags.append("Texas or energy company")
+        posted, posted_line = _posted(job), None
+        if posted:
+            day, age = posted
+            posted_line = f"{day:%b %d, %Y} ({'today' if age < 1 else f'{age} days ago'})"
+            if age > 14:
+                tags = [f"POSTED {day:%b %d}".upper()] + tags
         # send before saving so a failed send is retried next run
-        mail.send(mail.job_email(label, job, jd, flags, first_seen, fit=fit_line, key=f"{company['id']}:{job.id}", tags=tags))
+        mail.send(mail.job_email(label, job, jd, flags, first_seen, fit=fit_line, key=f"{company['id']}:{job.id}", tags=tags,
+                                 posted=posted_line))
         db.save_jobs([_row(company, job, emailed=True, repost=repost, description=text[:fit.TEXT_CHARS], score=score)])
         sent += 1
     return sent, listed, fingerprint
+
+
+def _posted(job):
+    """The day the board first published this job and its age in days, or None."""
+    raw = job.raw if isinstance(job.raw, dict) else {}
+    # greenhouse, smartrecruiters, ashby
+    when = raw.get("first_published") or raw.get("releasedDate") or raw.get("publishedAt")
+    try:
+        day = datetime.fromisoformat(when).astimezone(ZoneInfo("America/Chicago")).date()
+    except (TypeError, ValueError):
+        return None
+    return day, (datetime.now(ZoneInfo("America/Chicago")).date() - day).days
 
 
 def _detail(company, job):

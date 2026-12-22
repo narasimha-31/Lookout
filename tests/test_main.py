@@ -73,6 +73,21 @@ def test_emailed_job_saves_description_and_fit(world, monkeypatch):
     assert row["fit"] == 1.0 and "SQL" in row["description"]
 
 
+def test_email_shows_when_the_board_first_posted_it(world, monkeypatch):
+    mails = []
+    monkeypatch.setattr(main.mail, "send", mails.append)
+    now = datetime.now(timezone.utc)
+    old = Job("1", "Data Analyst", "Houston, TX", "https://x/1", {"first_published": "2026-07-23T16:58:02-04:00"})
+    new = Job("2", "BI Analyst", "Austin, TX", "https://x/2", {"first_published": now.isoformat()})
+    bare = Job("3", "Ops Analyst", "Dallas, TX", "https://x/3", None)
+    world["jobs"] = [old, new, bare]
+    main.check(company(), F)
+    text = [m.get_body(("plain",)).get_content() for m in mails]
+    assert mails[0]["Subject"].startswith("[POSTED JUL 23] ") and "First posted: Jul 23, 2026 (" in text[0]
+    assert "POSTED" not in mails[1]["Subject"] and "First posted: " in text[1] and "(today)" in text[1]
+    assert "First posted" not in text[2]
+
+
 def test_broken_model_still_emails(world, monkeypatch):
     monkeypatch.setattr(main.db, "companies", lambda: [company()])
     monkeypatch.setattr(main.db, "fit_model", lambda: None)
