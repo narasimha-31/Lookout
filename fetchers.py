@@ -1106,11 +1106,14 @@ def _collabera_detail(c, job):
     return page[start + len('card-body dots_point">'):page.rfind("</div>", start, end if end > 0 else len(page))]
 
 
+def _wp_type(c):
+    return (c.get("overrides") or {}).get("wp_type", "job-listings")
+
 def _wpjobs_list(c):
     # wordpress job manager sites, board is the site address
     jobs = []
     for n in range(1, 30):
-        rows = http("GET", f"https://{c['board']}/wp-json/wp/v2/job-listings",
+        rows = http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}",
                     params={"per_page": 100, "page": n, "_fields": "id,link,title,meta._job_location"}).json()
         jobs += [Job(str(r["id"]), html.unescape(r["title"]["rendered"]).strip(),
                      (r.get("meta") or {}).get("_job_location") or "", r["link"]) for r in rows]
@@ -1119,7 +1122,7 @@ def _wpjobs_list(c):
     return jobs
 
 def _wpjobs_detail(c, job):
-    return http("GET", f"https://{c['board']}/wp-json/wp/v2/job-listings/{job.id}",
+    return http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}/{job.id}",
                 params={"_fields": "content"}).json()["content"]["rendered"]
 
 def _flight_texts(flight):

@@ -860,6 +860,10 @@ def test_wpjobs(monkeypatch):
     assert (jobs[-1].id, jobs[-1].title, jobs[-1].location) == ("100", "BI & Reporting Analyst", "Dallas, Texas")
     monkeypatch.setattr(fetchers, "http", fake_http({"job-listings/100": Resp({"content": {"rendered": "<p>Build SQL reports.</p>"}})}, []))
     assert "Build SQL reports" in fetchers.fetch_detail({"platform": "wpjobs", "board": "bhsg.com/jobs"}, jobs[-1])
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job": lambda kw: Resp([row(1, "Data Analyst")])}, calls))
+    fetchers.fetch_list({"platform": "wpjobs", "board": "hirewell.com", "overrides": {"wp_type": "job"}})
+    assert calls[0][1] == "https://hirewell.com/wp-json/wp/v2/job"
 
 
 def test_motion(monkeypatch):
