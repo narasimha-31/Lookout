@@ -834,13 +834,12 @@ def test_collabera(monkeypatch):
             '<p class="p-secondary">Contract:<span class="job-bold"> {loc}</span></p></div>')
     page1 = card.format(i=1, title="Data Analyst", loc="Dallas, Texas, US") + "&q=2'>2</a>"
     page2 = card.format(i=2, title="BI &amp; Reporting Analyst", loc="Remote, US")
-    pages = lambda kw: Resp(text=page2 if kw["params"].get("q") == 2 else page1)
+    pages = lambda kw: Resp(text=page2 if (kw.get("params") or {}).get("q") == 2 else page1)
     calls = []
     monkeypatch.setattr(fetchers, "http", fake_http({"collabera.com/job-search/": pages}, calls))
     jobs = fetchers.fetch_list({"platform": "collabera", "board": ""})
     assert [(j.id, j.title, j.location) for j in jobs] == [
         ("1", "Data Analyst", "Dallas, Texas"), ("2", "BI & Reporting Analyst", "Remote")]
-    assert calls[0][2]["params"]["Posteddays"] == 1
     page = ('<div class="card-body dots_point"><p>Build SQL reports.</p></div></div>'
             '<div class="col-md-5"><p>Apply Now</p></div>')
     monkeypatch.setattr(fetchers, "http", fake_http({"post=1": Resp(text=page)}, []))

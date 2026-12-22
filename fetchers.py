@@ -1080,11 +1080,11 @@ def _builtin_list(c):
 
 
 def _collabera_list(c):
-    # only the last day's posts, ten a page
+    # ten a page, late posts carry old dates so read them all
     jobs = {}
-    for n in range(1, 31):
+    for n in range(1, 400):
         page = http("GET", "https://www.collabera.com/job-search/", headers={"Accept": "text/html"},
-                    params={"Posteddays": 1, **({"q": n} if n > 1 else {})}).text
+                    params={"q": n} if n > 1 else {}).text
         for m in re.finditer(r'job-description/\?post=(\d+)">.*?<h5[^>]*>([^<]+)</h5>.*?job-bold">([^<]*)<', page, re.S):
             where = re.sub(r",\s*US$", "", html.unescape(m[3]).strip())
             jobs[m[1]] = Job(m[1], html.unescape(m[2]).strip(), where,
@@ -1161,9 +1161,8 @@ def _motion_list(c):
     return list(jobs.values())
 
 def _cybercoders_list(c):
-    # newest first, three pages is about four days of posts
     jobs = []
-    for n in range(1, 4):
+    for n in range(1, 100):
         d = http("GET", "https://www.cybercoders.com/ccv5-jobs/search",
                  params={"rows": 100, "page": n, "sortType": "date", "buid": 1}).json()
         for r in d["jobs"]:
@@ -1178,9 +1177,9 @@ def _cybercoders_detail(c, job):
     return http("GET", "https://www.cybercoders.com/ccv5-jobs/details", params={"id": job.id, "buid": 1}).json().get("description") or ""
 
 def _judge_list(c):
-    # newest first, the latest hundred it and distribution jobs
+    # all it and distribution jobs, late posts carry old dates
     jobs = []
-    for n in range(5):
+    for n in range(200):
         body = {"payload": {"categories": ["InformationTechnology", "Distribution"], "countries": "USA",
                             "geo": [{"distance": "", "latLong": [0], "location": ""}], "query": "", "states": "",
                             "type": ["Any"], "page": n, "remote": False}}
