@@ -1019,8 +1019,10 @@ def _snaphop_list(c):
     for u in sorted(set(urls), key=stamp, reverse=True)[:c.get("newest")]:
         slug = u.split("/jobs/job/")[1].split("/")[0]
         m = re.match(rf"^(.+)-({SNAPHOP_TOPICS})-(.+?)-(a1q[a-z0-9]+)$", slug)
-        title, place = (m[1], m[3]) if m else (slug, "")
-        jobs.append(Job(u.rstrip("/").rsplit("/", 1)[-1], title.replace("-", " ").title(), place.replace("-", " ").title(),
+        # others end "<title and city>-<state>-<zip>-<number>", only the state splits off cleanly
+        z = not m and re.match(r"^(.+)-([a-z]{2})-\d{5}-\d+$", slug)
+        title, place = (m[1], m[3]) if m else (z[1], z[2].upper()) if z else (slug, "")
+        jobs.append(Job(u.rstrip("/").rsplit("/", 1)[-1], title.replace("-", " ").title(), place if z else place.replace("-", " ").title(),
                         re.sub(r"https://[^/]+", f"https://{c['board']}", u)))
     return jobs
 
@@ -1207,17 +1209,29 @@ def _jobdiva_list(c):
         jobs.append(Job(get("jobdivaid"), html.unescape(get("title")), where, get("portal_url"), {"description": get("jobdescription")}))
     return jobs
 
+def _catsone_list(c):
+    # cats portals list every opening on one page, board is host/careers/<id>
+    page = http("GET", f"https://{c['board']}", headers={"Accept": "text/html"}).text
+    host = c["board"].split("/")[0]
+    return [Job(m[2], html.unescape(m[3]).strip(), html.unescape(m[4]).strip(), f"https://{host}{m[1]}")
+            for m in re.finditer(r'href="(/careers/\d+/jobs/(\d+)[^"]*)".*?title-cell">([^<]*)<.*?data-label="Location">([^<]*)<', page, re.S)]
+
+def _catsone_detail(c, job):
+    page = http("GET", job.url, headers={"Accept": "text/html"}).text
+    m = re.search(r'<div class="job-description">(.*?)(?:<a[^>]*class="btn|<div class="similar-jobs)', page, re.S)
+    return m[1] if m else ""
+
 LIST = {"greenhouse": _greenhouse_list, "lever": _lever_list, "ashby": _ashby_list, "workday": _workday_list,
         "ukg": _ukg_list, "workable": _workable_list, "oracle": _oracle_list, "smartrecruiters": _smartrecruiters_list,
         "consider": _consider_list, "getro": _getro_list, "jibe": _jibe_list, "eightfold": _eightfold_list,
         "rss": _rss_list, "amazon": _amazon_list, "phenom": _phenom_list, "sfxml": _sfxml_list, "bamboohr": _bamboohr_list, "sitemap": _sitemap_list, "icims": _icims_list, "rippling": _rippling_list, "selectminds": _selectminds_list,
-        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
+        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "catsone": _catsone_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
 DETAIL = {"greenhouse": _greenhouse_detail, "lever": _lever_detail, "ashby": _ashby_detail, "workday": _workday_detail,
           "ukg": _ukg_detail, "workable": _workable_detail, "oracle": _oracle_detail,
           "smartrecruiters": _smartrecruiters_detail, "consider": _consider_detail, "getro": _getro_detail,
           "jibe": _jibe_detail, "eightfold": _eightfold_detail, "rss": _rss_detail,
           "amazon": _amazon_detail, "phenom": _phenom_detail, "sfxml": _sfxml_detail, "bamboohr": _bamboohr_detail, "sitemap": _sitemap_detail, "icims": _icims_detail, "rippling": _rippling_detail, "selectminds": _selectminds_detail,
-          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
+          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "catsone": _catsone_detail, "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
 
 
 def fetch_list(company, newest=None):

@@ -926,3 +926,28 @@ def test_jobdiva(monkeypatch):
     assert [(j.id, j.title, j.location) for j in jobs] == [("29778941", "Data Analyst & BI", "New York, NY"), ("2", "Analyst", "Remote")]
     assert jobs[0].url == "https://www1.jobdiva.com/x?id=29778941"
     assert fetchers.fetch_detail({"platform": "jobdiva"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_snaphop_zip_slug(monkeypatch):
+    u = "https://www.x.com/jobs/job/data-reporting-analyst-boston-ma-02115-33654742/00000000-0000-11f1-0000-000000000000"
+    monkeypatch.setattr(fetchers, "http", fake_http({
+        "/sitemap.xml": Resp(text="<sitemapindex><sitemap><loc>https://www.x.com/jobs/job_sitemap_0_100.xml</loc></sitemap></sitemapindex>"),
+        "job_sitemap_0_100.xml": Resp(text=f"<urlset><url><loc>{u}</loc></url></urlset>"),
+    }, []))
+    jobs = fetchers.fetch_list({"platform": "snaphop", "board": "mondo.gosnaphop.com"})
+    assert [(j.title, j.location) for j in jobs] == [("Data Reporting Analyst Boston", "MA")]
+
+
+def test_catsone(monkeypatch):
+    row = ('<a class="table-row" href="/careers/5543/jobs/16882856-Reporting-Analyst-onsite" data-discover="true">'
+           '<div class="data-cell title-cell">Reporting Analyst (onsite) &amp; BI</div><div class="data-cell" data-label="Category"></div>'
+           '<div class="data-cell" data-label="Location">Oklahoma City, OK</div></a>')
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"/careers/5543": Resp(text=row)}, calls))
+    jobs = fetchers.fetch_list({"platform": "catsone", "board": "x.catsone.com/careers/5543"})
+    assert [(j.id, j.title, j.location) for j in jobs] == [("16882856", "Reporting Analyst (onsite) & BI", "Oklahoma City, OK")]
+    assert jobs[0].url == "https://x.catsone.com/careers/5543/jobs/16882856-Reporting-Analyst-onsite"
+    page = '<div class="job-description"><p>SQL and Power BI</p></div><a class="btn" href="/apply">Apply</a><div class="similar-jobs-container">Data Analyst</div>'
+    monkeypatch.setattr(fetchers, "http", fake_http({"/jobs/16882856": Resp(text=page)}, []))
+    text = fetchers.fetch_detail({"platform": "catsone"}, jobs[0])
+    assert "Power BI" in text and "Apply" not in text
