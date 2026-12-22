@@ -910,3 +910,19 @@ def test_judge(monkeypatch):
     assert calls[0][2]["json"]["payload"]["categories"] == ["InformationTechnology", "Distribution"]
     assert (jobs[0].title, jobs[0].url) == ("Data Analyst", "https://www.judge.com/jobs/details/0/")
     assert fetchers.fetch_detail({"platform": "judge"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_jobdiva(monkeypatch):
+    feed = ('<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><outertag><jobs>'
+            '<job><jobdivaid>29778941</jobdivaid><portal_url><![CDATA[https://www1.jobdiva.com/x?id=29778941]]></portal_url>'
+            '<title><![CDATA[Data Analyst &amp; BI]]></title><location>NY - New York</location><division>R&D &nbsp;</division>'
+            '<jobdescription><![CDATA[<p>SQL</p>]]></jobdescription></job>'
+            '<job><jobdivaid>2</jobdivaid><portal_url><![CDATA[u]]></portal_url><title><![CDATA[Analyst]]></title>'
+            '<location>Remote</location><jobdescription><![CDATA[]]></jobdescription></job></jobs></outertag>')
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"getportaljobs.jsp": Resp(text=feed)}, calls))
+    jobs = fetchers.fetch_list({"platform": "jobdiva", "board": "abc"})
+    assert calls[0][2]["params"]["a"] == "abc"
+    assert [(j.id, j.title, j.location) for j in jobs] == [("29778941", "Data Analyst & BI", "New York, NY"), ("2", "Analyst", "Remote")]
+    assert jobs[0].url == "https://www1.jobdiva.com/x?id=29778941"
+    assert fetchers.fetch_detail({"platform": "jobdiva"}, jobs[0]) == "<p>SQL</p>"
