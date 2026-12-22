@@ -951,3 +951,17 @@ def test_catsone(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"/jobs/16882856": Resp(text=page)}, []))
     text = fetchers.fetch_detail({"platform": "catsone"}, jobs[0])
     assert "Power BI" in text and "Apply" not in text
+
+
+def test_calance(monkeypatch):
+    row = ('<tr valign="top"><td nowrap><font face="Calibri"><a href="/bcsijobs.nsf/6b/1c?OpenDocument">'
+           '<a href=/bcsijobs.nsf/o/45332?OpenDocument&s=web>Data Analyst &amp; BI</a></a></font></td>'
+           '<td nowrap><font face="Calibri">12/10/2026</font></td><td></td><td nowrap><font face="Calibri">Data</font></td>'
+           '<td nowrap><font face="Calibri">Tullahoma , TN</font></td></tr>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"view-byTitle": Resp(text=f"<table>{row}</table>")}, []))
+    jobs = fetchers.fetch_list({"platform": "calance", "board": ""})
+    assert [(j.id, j.title, j.location) for j in jobs] == [("45332", "Data Analyst & BI", "Tullahoma, TN")]
+    page = "<a>For Employeers</a><td>Job Title</td><td>Data Analyst</td><p>SQL reports</p>"
+    monkeypatch.setattr(fetchers, "http", fake_http({"/o/45332": Resp(text=page)}, []))
+    text = fetchers.fetch_detail({"platform": "calance"}, jobs[0])
+    assert "SQL reports" in text and "Employeers" not in text
