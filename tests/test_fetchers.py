@@ -975,3 +975,17 @@ def test_solomonpage(monkeypatch):
     assert [(j.id, j.location, j.url) for j in jobs] == [("1", "Dallas, TX", "https://opportunities.solomonpage.com/job/1"),
                                                        ("2", "New York", "https://opportunities.solomonpage.com/job/2")]
     assert fetchers.fetch_detail({"platform": "solomonpage"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_wpjb(monkeypatch):
+    row = ('<a href="https://x.com/job/data-analyst-61626086/" class="wpjb-job_title wpjb-title">Data Analyst &amp; BI</a>'
+           '<span class="wpjb-glyphs wpjb-icon-location">Charlotte, North Carolina</span>')
+    pages = lambda kw: Resp(text=row)
+    calls = []
+    monkeypatch.setattr(fetchers, "http", fake_http({"/jobs/page/2/": Resp(text="<p>none</p>"), "/jobs/": pages}, calls))
+    jobs = fetchers.fetch_list({"platform": "wpjb", "board": "x.com/jobs"})
+    assert [(j.id, j.title, j.location) for j in jobs] == [("61626086", "Data Analyst & BI", "Charlotte, North Carolina")]
+    assert len(calls) == 2
+    page = '<script type="application/ld+json">{"@type": "JobPosting", "description": "<p>SQL<\\/p>"}</script>'
+    monkeypatch.setattr(fetchers, "http", fake_http({"data-analyst-61626086": Resp(text=page)}, []))
+    assert fetchers.fetch_detail({"platform": "wpjb"}, jobs[0]) == "<p>SQL</p>"
