@@ -231,7 +231,9 @@ BOILERPLATE = re.compile(r"regard|discriminat|equal (employment )?opportunity|e-
                          r"|sponsored (health|medical|dental|vision|benefit|insurance|plan|401|retirement|events?)"
                          # "support is not guaranteed, we may offer assistance" leaves it open
                          r"|not guaranteed", re.I)
-STUDENT = re.compile(r"currently enrolled|current(ly)? (an? )?([\w-]+ ){0,3}(student|pursuing)|pursuing an? (bachelor|master|undergrad|graduate|degree)"
+STUDENT = re.compile(r"currently enrolled|current(ly)? (an? )?([\w-]+ ){0,3}(student|pursuing)"
+                     r"|pursuing (an? |your |their )?(bachelor|master|undergrad|graduate|degree|ph\.?d|[bm]\.?s\b)"
+                     r"|working towards? (an? |your )?(bachelor|master)|enrolled student|enrolled in (an undergraduate|higher education)"
                      r"|rising (junior|senior)|returning to school|enrolled in an? (accredited )?(university|college|degree)"
                      r"|expected graduation|graduation date|ongoing studies|fit your studies|student position", re.I)
 
