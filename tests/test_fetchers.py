@@ -965,3 +965,13 @@ def test_calance(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"/o/45332": Resp(text=page)}, []))
     text = fetchers.fetch_detail({"platform": "calance"}, jobs[0])
     assert "SQL reports" in text and "Employeers" not in text
+
+
+def test_solomonpage(monkeypatch):
+    rows = [{"id": 1, "title": "Data Analyst", "metro": "Dallas, TX", "location": "Texas", "description": "<p>SQL</p>"},
+            {"id": 2, "title": "Analyst", "location": "New York", "description": ""}]
+    monkeypatch.setattr(fetchers, "http", fake_http({"opportunities.solomonpage.com/api/jobs": Resp(rows)}, []))
+    jobs = fetchers.fetch_list({"platform": "solomonpage", "board": ""})
+    assert [(j.id, j.location, j.url) for j in jobs] == [("1", "Dallas, TX", "https://opportunities.solomonpage.com/job/1"),
+                                                       ("2", "New York", "https://opportunities.solomonpage.com/job/2")]
+    assert fetchers.fetch_detail({"platform": "solomonpage"}, jobs[0]) == "<p>SQL</p>"
