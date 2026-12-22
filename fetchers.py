@@ -538,7 +538,7 @@ def _sitemap_list(c):
         urls += re.findall(r"<url>\s*<loc>(.*?)</loc>(?:(?:(?!</url>).)*?<lastmod>(.*?)</lastmod>)?", page, re.S)
     # a group-wide sitemap keeps each company under its own path
     path = (c.get("overrides") or {}).get("sitemap_path", "")
-    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/", u) and path in u}
+    keep = {u: d for u, d in urls if re.search(r"/job/|/jobdetails/|/job-details/|/jobs/\d+/|/jb/", u) and path in u}
     # many share one regen date, the posting number breaks the tie
     num = lambda u: max(map(int, re.findall(r"\d{5,}", u)), default=0)
     urls = sorted(keep.items(), key=lambda x: (x[1], num(x[0])), reverse=True)
@@ -1109,6 +1109,13 @@ def _collabera_detail(c, job):
 def _wp_type(c):
     return (c.get("overrides") or {}).get("wp_type", "job-listings")
 
+US_PLACE = re.compile(r"(?:^|, *)(alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|georgia|hawaii|idaho|illinois"
+                      r"|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana"
+                      r"|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon"
+                      r"|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|west virginia"
+                      r"|wisconsin|wyoming|district of columbia|usa|united states)$", re.I)
+
+
 def _wpjobs_list(c):
     # wordpress job manager sites, board is the site address
     jobs = []
@@ -1121,6 +1128,9 @@ def _wpjobs_list(c):
             # some only name the place in the slug, "order-picker-lexington-ky"
             rest = (r.get("slug") or "")[len(re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")) + 1:]
             m = not where and re.fullmatch(r"([a-z-]+)-([a-z]{2})", rest)
+            # harnham lists uk jobs as "Bath, Somerset", with no country
+            if (c.get("overrides") or {}).get("us_only") and not US_PLACE.search(where):
+                continue
             jobs.append(Job(str(r["id"]), title, f"{m[1].replace('-', ' ').title()}, {m[2].upper()}" if m else where, r["link"]))
         if len(rows) < 100 or (c.get("newest") and len(jobs) >= c["newest"]):
             break
@@ -1290,17 +1300,80 @@ def _s3_list(c):
                             f"https://strategicstaff.com/careers/job/{r['slug']}/")
     return list(jobs.values())
 
+def _vaco_call(method, params):
+    # the site's own search, a public salesforce page
+    return http("POST", "https://jobs.vaco.com/webruntime/api/apex/execute", timeout=60,
+                params={"language": "en-US", "asGuest": "true", "htmlEncode": "false"},
+                json={"namespace": "", "classname": "@udd/01pWj00000fO0qb", "method": method, "isContinuation": False,
+                      "params": params, "cacheable": False}).json()["returnValue"]
+
+def _bpats_place(r):
+    return ", ".join(x for x in (r.get("Address__City__s"), r.get("Address__StateCode__s"), r.get("Address__CountryCode__s")) if x)
+
+def _vaco_list(c):
+    jobs = {}
+    for n in range(1, 100):
+        data = _vaco_call("getJobs_paginated", {"filterDataString": json.dumps({
+            "companyName": "", "sortBy": "DESC", "pageNumber": n, "pageSize": 100, "includeURLSlug": True, "getJobCount": True,
+            "locationKey": "", "locationSearchType": "in_city_or_state", "searchRadius": 10, "radiusUnit": "mi",
+            "locationType": [], "employmentType": [], "industryType": [], "locale": "en-US"})})
+        rows = data["jobs"]
+        for r in rows:
+            slug = (data.get("urlSlugs") or {}).get(r["Id"]) or r["Id"]
+            jobs[r["Id"]] = Job(r["Id"], html.unescape(r.get("bpats__Job_Title__c") or r["Name"]).strip(), _bpats_place(r),
+                                f"https://jobs.vaco.com/job/{slug}")
+        if len(rows) < 100:
+            break
+    return list(jobs.values())
+
+def _vaco_detail(c, job):
+    return _vaco_call("getIndividualJob", {"params": {"jobId": job.id, "locale": "en-US"}}).get("bpats__Job_Description__c") or ""
+
+def _burtch_list(c):
+    # salesforce wants the page's current build ids back with the request
+    page = unquote(http("GET", "https://jobs.burtchworks.com/s/job-board", headers={"Accept": "text/html"}).text)
+    build = re.search(r'"fwuid":"([^"]+)"', page)[1]
+    app = "APPLICATION@markup://siteforce:communityApp"
+    loaded = re.search(rf'"{app}":"([^"]+)"', page)[1]
+    call = {"id": "1;a", "descriptor": "aura://ApexActionController/ACTION$execute", "callingDescriptor": "UNKNOWN",
+            "params": {"namespace": "bpats", "classname": "ATS_ExternalJobListController", "method": "getExternalJobs",
+                       "params": {}, "cacheable": False, "isContinuation": False}}
+    context = {"mode": "PROD", "fwuid": build, "app": "siteforce:communityApp", "loaded": {app: loaded}, "dn": [], "globals": {}, "uad": True}
+    data = http("POST", "https://jobs.burtchworks.com/s/sfsites/aura?r=1&aura.ApexAction.execute=1", timeout=60, data={
+        "message": json.dumps({"actions": [call]}), "aura.context": json.dumps(context),
+        "aura.pageURI": "/s/job-board", "aura.token": "null"}).json()
+    jobs = []
+    for r in data["actions"][0]["returnValue"]["returnValue"]["jobDetails"]:
+        r = r["jobDetails"]
+        text = r.get("bpats__Job_Description__c") or ""
+        jobs.append(Job(r["Id"], html.unescape(r.get("bpats__Job_Title__c") or r["Name"]).strip(), _bpats_place(r),
+                        f"https://jobs.burtchworks.com/s/job-board?jobId={r['Id']}", {"description": text}))
+    return jobs
+
+SGA_JOBS = "https://www.sgainc.com/api/jobsvc/v1/jobs"
+
+def _sga_list(c):
+    rows = http("GET", f"{SGA_JOBS}/recent-open-roles").json()["top_results"]
+    return [Job(r["reference"], r["title"].strip(), ", ".join(x for x in (r.get("city"), r.get("state")) if x),
+                f"https://www.sgainc.com/job-search/{r['reference']}") for r in rows]
+
+def _sga_detail(c, job):
+    # markdown with escaped symbols
+    text = http("GET", f"{SGA_JOBS}/role/{job.id}").json().get("description") or ""
+    text = re.sub(r"(?m)^\s*\* ", "- ", re.sub(r"\\+(?=\W)|\*\*", "", text))
+    return html.escape(text).replace("\n", "<br>")
+
 LIST = {"greenhouse": _greenhouse_list, "lever": _lever_list, "ashby": _ashby_list, "workday": _workday_list,
         "ukg": _ukg_list, "workable": _workable_list, "oracle": _oracle_list, "smartrecruiters": _smartrecruiters_list,
         "consider": _consider_list, "getro": _getro_list, "jibe": _jibe_list, "eightfold": _eightfold_list,
         "rss": _rss_list, "amazon": _amazon_list, "phenom": _phenom_list, "sfxml": _sfxml_list, "bamboohr": _bamboohr_list, "sitemap": _sitemap_list, "icims": _icims_list, "rippling": _rippling_list, "selectminds": _selectminds_list,
-        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "catsone": _catsone_list, "calance": _calance_list, "solomonpage": _solomonpage_list, "wpjb": _wpjb_list, "s3": _s3_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
+        "paylocity": _paylocity_list, "recruitee": _recruitee_list, "jazzhr": _jazzhr_list, "avature": _avature_list, "taleo": _taleo_list, "email": _email_list, "inbox": _inbox_list, "wpgh": _wpgh_list, "jobvite": _jobvite_list, "pinpoint": _pinpoint_list, "dejobs": _dejobs_list, "csod": _csod_list, "tbe": _tbe_list, "yc": _yc_list, "builtin": _builtin_list, "collabera": _collabera_list, "wpjobs": _wpjobs_list, "motion": _motion_list, "cybercoders": _cybercoders_list, "judge": _judge_list, "jobdiva": _jobdiva_list, "catsone": _catsone_list, "calance": _calance_list, "solomonpage": _solomonpage_list, "wpjb": _wpjb_list, "s3": _s3_list, "vaco": _vaco_list, "burtch": _burtch_list, "sga": _sga_list, "snaphop": _snaphop_list, "rmk": _rmk_list}
 DETAIL = {"greenhouse": _greenhouse_detail, "lever": _lever_detail, "ashby": _ashby_detail, "workday": _workday_detail,
           "ukg": _ukg_detail, "workable": _workable_detail, "oracle": _oracle_detail,
           "smartrecruiters": _smartrecruiters_detail, "consider": _consider_detail, "getro": _getro_detail,
           "jibe": _jibe_detail, "eightfold": _eightfold_detail, "rss": _rss_detail,
           "amazon": _amazon_detail, "phenom": _phenom_detail, "sfxml": _sfxml_detail, "bamboohr": _bamboohr_detail, "sitemap": _sitemap_detail, "icims": _icims_detail, "rippling": _rippling_detail, "selectminds": _selectminds_detail,
-          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "catsone": _catsone_detail, "calance": _calance_detail, "wpjb": _wpjb_detail, "s3": _wpjb_detail, "solomonpage": lambda c, job: job.raw.get("description") or "", "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
+          "paylocity": _sitemap_detail, "recruitee": _rss_detail, "jazzhr": _sitemap_detail, "avature": _avature_detail, "taleo": _taleo_detail, "email": lambda c, job: "", "inbox": lambda c, job: "", "wpgh": _wpgh_detail, "jobvite": _sitemap_detail, "pinpoint": _rss_detail, "dejobs": _rss_detail, "csod": _rss_detail, "tbe": _tbe_detail, "yc": _yc_detail, "builtin": _sitemap_detail, "collabera": _collabera_detail, "wpjobs": _wpjobs_detail, "cybercoders": _cybercoders_detail, "catsone": _catsone_detail, "calance": _calance_detail, "wpjb": _wpjb_detail, "s3": _wpjb_detail, "vaco": _vaco_detail, "burtch": lambda c, job: job.raw.get("description") or "", "sga": _sga_detail, "solomonpage": lambda c, job: job.raw.get("description") or "", "jobdiva": lambda c, job: job.raw.get("description") or "", "judge": lambda c, job: job.raw.get("description") or "", "motion": lambda c, job: job.raw.get("description") or "", "snaphop": _snaphop_detail, "rmk": _sitemap_detail}
 
 
 def fetch_list(company, newest=None):

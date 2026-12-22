@@ -1008,3 +1008,62 @@ def test_s3(monkeypatch):
     jobs = fetchers.fetch_list({"platform": "s3", "board": ""})
     assert [(j.id, j.title, j.location, j.url) for j in jobs] == [
         ("249017", "Business Analyst & BI", "McLean, Virginia, United States", "https://strategicstaff.com/careers/job/business-analyst-249017/")]
+
+
+def test_wpjobs_us_only(monkeypatch):
+    rows = [{"id": i, "link": "l", "title": {"rendered": "Data Analyst"}, "meta": {"_job_location": w}}
+            for i, w in enumerate(["Dallas, Texas", "New York", "Bath, Somerset", "Dallas, Moray", "London"])]
+    monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job-listings": Resp(rows)}, []))
+    jobs = fetchers.fetch_list({"platform": "wpjobs", "board": "x.com", "overrides": {"us_only": True}})
+    assert [j.location for j in jobs] == ["Dallas, Texas", "New York"]
+
+
+def test_sitemap_jb_links(monkeypatch):
+    xml = ("<urlset><url><loc>https://jobs.x.com/jb/Data-Analyst-Jobs-in-Orlando-Florida/14426848</loc>"
+           "<lastmod>2026-12-21</lastmod></url></urlset>")
+    monkeypatch.setattr(fetchers, "http", fake_http({"sitemap.xml": Resp(text=xml)}, []))
+    jobs = fetchers.fetch_list({"platform": "sitemap", "board": "jobs.x.com/sitemap.xml", "overrides": {"place_after": "-Jobs-in-"}})
+    assert [j.title for j in jobs] == ["Data Analyst"]
+
+
+def test_vaco(monkeypatch):
+    row = lambda i: {"Id": f"a{i}", "Name": "x", "bpats__Job_Title__c": "Data Analyst", "Address__City__s": "Dallas",
+                     "Address__StateCode__s": "TX", "Address__CountryCode__s": "US"}
+
+    def reply(kw):
+        call = kw["json"]
+        if call["method"] == "getIndividualJob":
+            return Resp({"returnValue": {"bpats__Job_Description__c": "<p>SQL</p>"}})
+        n = json.loads(call["params"]["filterDataString"])["pageNumber"]
+        rows = [row(i) for i in range(100)] if n == 1 else [row(100)]
+        return Resp({"returnValue": {"jobs": rows, "urlSlugs": {"a100": "312-data-analyst"}}})
+    monkeypatch.setattr(fetchers, "http", fake_http({"apex/execute": reply}, []))
+    jobs = fetchers.fetch_list({"platform": "vaco", "board": ""})
+    assert len(jobs) == 101
+    assert (jobs[-1].location, jobs[-1].url) == ("Dallas, TX, US", "https://jobs.vaco.com/job/312-data-analyst")
+    assert fetchers.fetch_detail({"platform": "vaco"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_burtch(monkeypatch):
+    page = '%22fwuid%22%3A%22B1%22%2C%22APPLICATION%40markup%3A%2F%2Fsiteforce%3AcommunityApp%22%3A%22L1%22'
+    job = {"Id": "a1", "Name": "Client - Data Analyst", "bpats__Job_Title__c": "Data Analyst", "Address__City__s": "Remote",
+           "Address__CountryCode__s": "US", "bpats__Job_Description__c": "<p>SQL</p>"}
+    seen = {}
+
+    def reply(kw):
+        seen.update(json.loads(kw["data"]["aura.context"]))
+        return Resp({"actions": [{"returnValue": {"returnValue": {"jobDetails": [{"jobDetails": job}]}}}]})
+    monkeypatch.setattr(fetchers, "http", fake_http({"sfsites/aura": reply, "s/job-board": Resp(text=page)}, []))
+    jobs = fetchers.fetch_list({"platform": "burtch", "board": ""})
+    assert (jobs[0].title, jobs[0].location) == ("Data Analyst", "Remote, US")
+    assert seen["fwuid"] == "B1" and list(seen["loaded"].values()) == ["L1"]
+    assert fetchers.fetch_detail({"platform": "burtch"}, jobs[0]) == "<p>SQL</p>"
+
+
+def test_sga(monkeypatch):
+    rows = {"top_results": [{"reference": "26-1", "title": "Data Analyst", "city": "Dallas", "state": "TX"}]}
+    detail = Resp({"description": "Guidance \\& Assistance\n * **3+ years** of SQL"})
+    monkeypatch.setattr(fetchers, "http", fake_http({"recent-open-roles": Resp(rows), "role/26-1": detail}, []))
+    jobs = fetchers.fetch_list({"platform": "sga", "board": ""})
+    assert (jobs[0].location, jobs[0].url) == ("Dallas, TX", "https://www.sgainc.com/job-search/26-1")
+    assert fetchers.fetch_detail({"platform": "sga"}, jobs[0]) == "Guidance &amp; Assistance<br>- 3+ years of SQL"
