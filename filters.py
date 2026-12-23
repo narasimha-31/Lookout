@@ -26,7 +26,6 @@ DATA_DOMAINS = ["data", "analytics", "bi", "business intelligence", "etl", "sql"
                 "database", "data warehouse", "visualization", "gis"]
 # applied ai work like llm apps, rag and agents, not machine learning research
 AI_DOMAINS = ["ai", "genai", "gen ai", "generative ai", "llm", "llms", "rag", "agentic", "artificial intelligence"]
-CLOUD = ["cloud", "aws", "azure", "gcp"]
 # associates, specialists and interns are too broad for words like operations or product
 CORE_DOMAINS = DATA_DOMAINS + ["supply chain", "demand", "procurement", "sourcing",
                                "pricing", "information systems", "s&op", "insights"]
@@ -81,7 +80,7 @@ def _roles(title, f):
             if role in BUILDERS:
                 # ai engineer roles paused for now, put AI_DOMAINS back to resume
                 # yield role, any(_matches(DATA_DOMAINS + AI_DOMAINS, p) for p in (parts if alone else [part]))
-                yield role, any(_matches(DATA_DOMAINS + CLOUD, p) for p in (parts if alone else [part]))
+                yield role, any(_matches(DATA_DOMAINS, p) for p in (parts if alone else [part]))
             else:
                 yield role, bool(_matches(f["title_include"] if role in ("analyst", "planner") else CORE_DOMAINS, title))
 
@@ -455,7 +454,7 @@ BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|ba
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
-                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|finance|financial|accounts (?:payable|receivable))\b", re.I)
+                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|cloud engineer|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(

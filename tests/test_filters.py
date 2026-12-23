@@ -306,7 +306,8 @@ def test_google_senior_levels_skipped():
 
 
 def test_cloud_and_business_titles_without_analyst():
-    assert title_ok("Cloud Network Engineer", F) and title_ok("AWS Connect Developer", F)
+    assert not title_ok("Cloud Network Engineer", F) and not title_ok("AWS Connect Developer", F)
+    assert title_ok("Cloud Data Engineer", F) and title_ok("Azure Data Engineer", F)
     assert not title_ok("Servo Control Engineer", F)
     # no analyst in the title, the posting has to name a real data tool
     assert title_wide("Associate, Tax-Driven Investment", F) and title_maybe("Associate, Tax-Driven Investment", F)
