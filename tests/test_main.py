@@ -674,3 +674,9 @@ def test_builtin_skips_tracked_and_offshore_employers(world, monkeypatch):
     reasons = {r["external_job_id"]: r["drop_reason"] for r in world["saved"]}
     assert reasons["1"] == "tracked directly" and reasons["2"] == "offshore firm"
     assert len(world["sent"]) == 1
+
+
+def test_company_suffix_does_not_hide_a_tracked_company():
+    assert main._plain("Centene Corporation") == main._plain("Centene") == "centene"
+    assert main._plain("Keeper Security, Inc.") == "keeper security"
+    assert main._plain("Costco") == "costco"

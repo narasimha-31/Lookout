@@ -160,7 +160,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
         # company and title rules need no description, so the page is not even fetched
         why = flt.employer_title_drop(name, job.title) or (flt.offshore(name) and "offshore firm")
         # built in relists companies whose own boards are already checked
-        if not why and company["platform"] == "builtin" and name.lower() in tracked():
+        if not why and company["platform"] == "builtin" and _plain(name) in tracked():
             why = "tracked directly"
         if why:
             save([_row(company, job, reason=why)])
@@ -251,7 +251,12 @@ def _detail(company, job):
 
 @lru_cache(maxsize=1)
 def tracked():
-    return db.known()
+    return {_plain(n) for n in db.known()}
+
+
+def _plain(name):
+    # built in writes "Centene Corporation" and "Coherent Corp."
+    return re.sub(r"[\s,]+(corporation|corp|inc|llc|company|co|ltd)\.?$", "", name.lower().strip())
 
 
 def _quietly(fn, *args, **kw):
