@@ -455,7 +455,7 @@ BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|ba
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
-                        r"|accounting|credit|treasury|tax|auditor|sourcing)\b", re.I)
+                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(
@@ -561,9 +561,9 @@ def employer_title_drop(company, title):
         return f"finance title: {m[0]}"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
-    # a data role on a tax or credit team is still data work
+    # a data role on a tax or finance team is still data work
     words = [w for w in TITLE_DROP.findall(title)
-             if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a", w) and DATA_TITLE.search(title))]
+             if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a|finance|financial", w) and DATA_TITLE.search(title))]
     return f"title word: {words[0]}" if words else None
 
 
