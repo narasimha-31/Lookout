@@ -78,7 +78,7 @@ def test_email_highlights_experience_and_tools(monkeypatch):
     mark = "<mark style='background:#fff3a3;color:#202124'>"
     assert f"{mark}2-5 years</mark>" in rich
     assert f"{mark}SQL</mark>" in rich and f"{mark}Power BI</mark>" in rich and f"{mark}Excel</mark>" in rich
-    assert "Also mentioned</td>" in rich and ">SQL, Power BI, Excel</td>" in rich
+    assert "Also mentioned</td>" in rich and rich.count("&nbsp;SQL&nbsp;</mark>") == 1
 
 
 def test_email_without_description_has_no_tools_row(monkeypatch):
@@ -134,4 +134,29 @@ def test_only_experience_years_are_highlighted(monkeypatch):
     job = Job("1", "Ops Analyst", "Pennington, NJ", "https://x/1")
     jd = "<p>Must be 18 years of age. We have led the field for 30 years.</p><p>Minimum 2 years experience with SQL.</p>"
     rich = mail.job_email("Acme", job, jd, [], "Nov 06").get_body(("html",)).get_content()
-    assert rich.count("<mark") == 2 and ">2 years</mark>" in rich and ">SQL</mark>" in rich
+    assert "18 years of age" in rich and "30 years." in rich and ">2 years</mark>" in rich and ">SQL</mark>" in rich
+
+
+def test_other_skills_are_blue_and_listed_once(monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "a@b.c")
+    monkeypatch.setenv("ALERT_TO", "a@b.c")
+    jd = ("<p>Requirements</p><ul><li>Excel, Word, and PowerPoint</li><li>Git, Jira and MS Excel</li><li>Python, R, or SAS</li>"
+          "<li>Excel in a fast team, strong communication skills</li></ul><p>Preferred</p><ul><li>Tableau and Salesforce</li></ul>")
+    m = mail.job_email("Acme", Job("1", "Data Analyst", "Austin, TX", "https://x/1"), jd, [], "Dec 23")
+    plain, rich = (m.get_body((k,)).get_content() for k in ("plain", "html"))
+    assert "Must have: Excel, Python, R, SAS, Word, PowerPoint, Git, Jira" in plain
+    assert "Nice to have: Tableau, Salesforce" in plain
+    assert "background:#cfe4ff;color:#202124'>Git</mark>" in rich and "background:#fff3a3;color:#202124'>Python</mark>" in rich
+    assert ">communication skills</mark>" in rich
+
+
+def test_plain_words_are_not_skills():
+    found = [v[0] for _, v in mail._skills("Access to teams by word of mouth. R&D outlook. A lean budget. You excel at work.")]
+    assert found == []
+
+
+def test_pay_row_says_the_unit(monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "a@b.c")
+    monkeypatch.setenv("ALERT_TO", "a@b.c")
+    m = mail.job_email("Acme", Job("1", "Data Analyst", "Chicago, IL", "https://x/1"), "<p>Contract - $37.00-$47.00 Per Hr</p>", [], "Dec 23")
+    assert "Pay: $37.00-$47.00 an hour" in m.get_body(("plain",)).get_content()

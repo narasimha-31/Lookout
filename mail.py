@@ -7,21 +7,58 @@ import re
 import smtplib
 from email.message import EmailMessage
 
-from filters import HISTORY, SOFT, TOOLS, YEARS, _sentences, html_to_text, pay, years_required
+from filters import HISTORY, MONTHS, SOFT, TOOLS, YEARS, _sentences, html_to_text, pay_line, years_required
 
-MARK = re.compile(YEARS.pattern + "|" + TOOLS.pattern, re.I)
+# yellow in the email. "excel in a fast team" is not the tool
+DATA_SKILLS = re.compile(TOOLS.pattern.replace("|excel|", r"|(?-i:Excel|EXCEL)|excel(?! (?:in|at|as|within)\b)|").replace("snowflake", r"snowflake(?! schema)") + r"""
+    |(?<!\w)(?:PowerBI|SAS|SPSS|Stata|MATLAB|PL/SQL|T-SQL|NoSQL|MongoDB|Teradata|Informatica|Talend|Hadoop|Hive|Cognos|MicroStrategy|Domo|Sigma\ Computing
+    |Microsoft\ Fabric|MS\ Fabric|Azure\ Synapse|Data\ Factory|NumPy|scikit-learn|Jupyter|Google\ (?:Sheets|Analytics)|Business\ Objects|Crystal\ Reports|SSAS|Fivetran|Matillion
+    |ER[Ww]in|OBIEE|star\ schemas?|RStudio|R\ (?:programming|language)|VBA|Visual\ Basic|macros|pivot\ ?tables?|[VX]-?LOOKUPs?|Power\ Pivot
+    |data\ (?:model(?:l?ing|s)?|warehous(?:e|es|ing)|visuali[sz]ations?|pipelines?|analytics|analysis|mining|governance|quality|cleaning|cleansing|validation|integration|engineering|migration|management|lakes?|entry)
+    |dashboards?|statistic(?:s|al\ (?:analysis|model\w*))|regression|A/B\ testing|predictive\ model\w*|machine\ learning|forecasting|KPIs?|business\ intelligence|relational\ databases?|databases|ad[- ]hoc\ (?:reports?|reporting|analysis))(?!\w)
+    |(?<=[,(/]\ )R(?=[,)]|\ and\b|\ or\b)|(?<=,)R(?=,)|(?<=\bor\ )R(?![\w&'-])|(?<=\band\ )R(?![\w&'-])""".replace("\n    ", "").replace("\\ ", " "), re.I)
+# blue in the email
+OTHER_SKILLS = re.compile(r"""(?<!\w)(?:(?-i:Git(?:Hub|Lab)?|GIT|Word(?=,|/|\)| and\b| &)|Outlook|Teams(?=,|/|\))|Access(?=,|/|\))|Lean|Epic|Cerner|Visio|SharePoint|Sharepoint|Workday|Bloomberg|SAFe|PMP|CPA|CFA|CSCP|CPIM|Agile|Slack|Asana|Bash|Rust|Scala|Workato|Zapier|Maximo|Primavera|Copilot)
+    |(?:Microsoft|MS)[ -](?:Office|Word|Outlook|Teams|Project|365|Dynamics|Copilot|Suite)(?: (?:Suite|365))?|Office 365|Google (?:Workspace|Suite|Docs)|PowerPoint|Power (?:Automate|Apps|Platform)|OneNote|OneDrive
+    |Salesforce|HubSpot|ServiceNow|NetSuite|PeopleSoft|JD Edwards|JDE|Dynamics 365|Anaplan|Hyperion|Coupa|Ariba|S/4 ?HANA|HANA|ABAP|CRM|ERP|WMS|TMS|MRP|EDI|EHR|EMR|HIPAA|HEDIS|ICD-10
+    |Jira|Confluence|Trello|Smartsheet|Miro|Figma|Lucidchart|Scrum|Kanban|SDLC|Waterfall|Six Sigma|Azure DevOps|DevOps|CI/CD|Docker|Kubernetes|Terraform|Jenkins|Linux|Unix|PowerShell|shell scripting
+    |REST(?:ful)? APIs?|APIs?|JSON|XML|HTML5?|CSS|JavaScript|TypeScript|Java|C\+\+|C\#|\.NET|Node\.js|React|Angular|PHP|Ruby|AutoCAD|Bluebeam|UiPath|RPA
+    |generative AI|GenAI|LLMs?|ChatGPT|prompt engineering|AI tools|version control|automation|scripting
+    |process (?:improvement|mapping|documentation)|project management|change management|stakeholder (?:management|engagement)|requirements gathering|root cause analysis|user acceptance testing|UAT|user stories|business analysis
+    |supply chain|inventory management|demand planning|procurement|logistics|financial (?:analysis|modeling)|variance analysis|budgeting|risk management|quality assurance|data privacy|typing)(?!\w)
+    |(?<!\w)\.NET(?!\w)""".replace("\n    ", ""), re.I)
+# marked blue in the text but kept out of the table, nearly every posting has them
+PEOPLE_SKILLS = re.compile(r"\b(?:(?:written|verbal|oral|interpersonal|organi[sz]ational|analytical|presentation|communication|problem[- ]solving|critical thinking|time management|customer service|research|leadership|writing|computer|technical|quantitative)"
+                           r"(?:,? (?:and|&|or) (?:written|verbal|oral|interpersonal|analytical))?(?: (?:communication|thinking))? skills?|(?:written|verbal|oral)(?: (?:and|&) (?:written|verbal|oral))? communication|communication|problem[- ]solving|critical thinking"
+                           r"|attention to detail|detail[- ]oriented|time management|multi-?task(?:ing)?|prioriti[sz](?:e|ing|ation)|collaboration|teamwork|presentations?|storytelling|self[- ]starter|work independently|customer service)\b", re.I)
+YELLOW, BLUE = "#fff3a3", "#cfe4ff"
+
+
+def _spans(text):
+    """Every skill in the text as (start, end, colour), data skills first on overlap."""
+    taken = []
+    for pattern, colour in ((DATA_SKILLS, YELLOW), (OTHER_SKILLS, BLUE), (PEOPLE_SKILLS, BLUE)):
+        for m in pattern.finditer(text):
+            if m.group(0) and all(m.end() <= a or m.start() >= b for a, b, _ in taken):
+                taken.append((m.start(), m.end(), colour))
+    return taken
+
+
+def _mark(s, colour):
+    return f"<mark style='background:{colour};color:#202124'>{s}</mark>"
 
 
 def _highlight(p):
-    def hit(m):
-        s = m.group(0)
-        if not TOOLS.fullmatch(s):
-            # "18 years of age" and "30 years in business" are not asks, the words around the number tell
-            near = p[max(0, m.start() - 80):m.end() + 80].lower()
-            if re.match(r"\s*(of age|old)\b", p[m.end():], re.I) or not ("experience" in near or "+" in s):
-                return s
-        return f"<mark style='background:#fff3a3;color:#202124'>{s}</mark>"
-    return MARK.sub(hit, p)
+    spans = _spans(p)
+    for m in [*YEARS.finditer(p), *MONTHS.finditer(p)]:
+        # "18 years of age" and "30 years in business" are not asks, the words around the number tell
+        near = p[max(0, m.start() - 80):m.end() + 80].lower()
+        if not re.match(r"\s*(of age|old)\b", p[m.end():], re.I) and ("experience" in near or "+" in m.group(0) or m.re is MONTHS) \
+                and all(m.end() <= a or m.start() >= b for a, b, _ in spans):
+            spans.append((m.start(), m.end(), YELLOW))
+    for a, b, colour in sorted(spans, reverse=True):
+        p = p[:a] + _mark(p[a:b], colour) + p[b:]
+    return p
 
 
 # the first match wins, so "preferred qualifications" is not a plain qualification
@@ -116,16 +153,23 @@ def _lines(lines):
     return "".join(out)
 
 
-def _tools(text):
-    return {m.lower(): m for m in TOOLS.findall(text)}
+def _skills(text):
+    """Each skill once by a plain key, so "MS Excel" and "Excel" or "KPI" and "KPIs" are one."""
+    found = {}
+    for pattern, colour in ((DATA_SKILLS, YELLOW), (OTHER_SKILLS, BLUE)):
+        for m in pattern.finditer(text):
+            s = m.group(0)
+            key = re.sub(r"^(microsoft|ms)[ -]|[ -]|s$", "", s.lower())
+            found.setdefault(key, (s if s != s.lower() or s == "dbt" else s.upper() if len(s) < 4 or s in ("html", "json", "hipaa") else s[0].upper() + s[1:], colour))
+    return sorted(found.items(), key=lambda x: x[1][1] != YELLOW)
 
 
-def _tool_rows(text, parts):
-    need = [s for s in _sentences("\n".join(parts["need"])) if not SOFT.search(s)]
-    must = _tools("\n".join(need))
-    nice = _tools("\n".join(parts["nice"] + [s for s in _sentences("\n".join(parts["need"])) if SOFT.search(s)]))
-    rest = _tools(text)
-    pick = lambda found, *seen: ", ".join(v for k, v in found.items() if not any(k in s for s in seen))
+def _tool_rows(parts):
+    lines = _sentences("\n".join(parts["need"]))
+    must = dict(_skills("\n".join(s for s in lines if not SOFT.search(s))))
+    nice = dict(_skills("\n".join(parts["nice"] + [s for s in lines if SOFT.search(s)])))
+    rest = dict(_skills("\n".join(x for k in ("need", "nice", "do", "about") for x in parts[k])))
+    pick = lambda found, *seen: [v for k, v in found.items() if not any(k in s for s in seen)]
     return [("Must have", pick(must)), ("Nice to have", pick(nice, must)), ("Also mentioned", pick(rest, must, nice))]
 
 
@@ -179,25 +223,32 @@ def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags
     asked = "not listed" if years is None else f"{years} year{'' if years == 1 else 's'}"
     rows = [("Years asked", asked),
             ("Sponsorship", "\n".join([x[0].upper() + x[1:] for x in h1b] + auth[:4]) or "not mentioned"),
-            ("Location", (job.location or "not listed").replace("; ", "\n")), ("Pay", pay(text) or "not listed"), *_tool_rows(text, parts)]
+            ("Location", (job.location or "not listed").replace("; ", "\n")), ("Pay", pay_line(text) or "not listed")]
+    skills = _tool_rows(parts)
     small = [("Fit", fit), ("First posted", posted), ("First seen", first_seen), ("Note", ", ".join(x for x in flags if x not in h1b))]
     blocks = [("Requirements", parts["need"]), ("Nice to have", parts["nice"]), ("What you would do", parts["do"]), ("About the job", parts["about"])]
+    key_line = (f"<p style='margin:8px 0 0;color:#5f6368;font-size:13px'>{_mark('&nbsp;Yellow&nbsp;', YELLOW)} is a data skill, "
+                f"{_mark('&nbsp;blue&nbsp;', BLUE)} is any other skill.</p>")
     left_out = "Benefits, company and legal text are left out. The full posting is on the apply page." if any(parts["skip"]) else ""
 
-    plain = "\n".join([f"Apply: {job.url}", "", f"{job.title}, {company}", *(f"{k}: {v}" for k, v in rows if v), ""]
+    plain = "\n".join([f"Apply: {job.url}", "", f"{job.title}, {company}", *(f"{k}: {v}" for k, v in rows if v),
+                       *(f"{k}: {', '.join(name for name, _ in v)}" for k, v in skills if v), ""]
                       + [f"{name}\n" + "\n".join(x for x in lines if x) + "\n" for name, lines in blocks if any(lines)]
                       + [f"{k}: {v}" for k, v in small if v] + [left_out])
 
     e = html.escape
     table = "".join(f"<tr><td style='color:#5f6368;padding:5px 16px 5px 0;vertical-align:top;white-space:nowrap'>{k}</td>"
-                    f"<td style='padding:5px 0;vertical-align:top;font-weight:bold'>{e(str(v)).replace(chr(10), '<br>')}</td></tr>" for k, v in rows if v)
+                    f"<td style='padding:5px 0;vertical-align:top;font-weight:bold'>{v}</td></tr>"
+                    for k, v in [(k, e(str(v)).replace(chr(10), "<br>")) for k, v in rows if v]
+                    + [(k, " ".join(_mark(f"&nbsp;{e(name)}&nbsp;", colour) for name, colour in v)) for k, v in skills if v])
     body = "".join(f"<h2 style='font-size:18px;line-height:1.3;margin:28px 0 8px'>{name}</h2>{_lines(lines)}" for name, lines in blocks if any(lines))
     foot = "".join(f"<div>{k}: {e(str(v))}</div>" for k, v in small if v) + (f"<div style='margin-top:8px'>{left_out}</div>" if left_out else "")
     rich = (f"<div style='font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#202124;max-width:640px'>"
             f"<p style='margin:0 0 20px'><a href='{e(job.url)}' style='display:inline-block;background:#1a5fc4;color:#ffffff;padding:13px 32px;"
             f"border-radius:6px;text-decoration:none;font-size:18px;font-weight:bold'>Apply now</a></p>"
             f"<h1 style='font-size:22px;line-height:1.3;margin:0 0 2px'>{e(job.title)}</h1><p style='margin:0 0 14px'>{e(company)}</p>"
-            f"<table style='border-collapse:collapse;font-size:15px;line-height:1.45'>{table}</table>{body}"
+            f"<table style='border-collapse:collapse;font-size:15px;line-height:1.45'>{table}</table>"
+            f"{key_line if any(v for _, v in skills) else ''}{body}"
             f"<div style='margin-top:28px;padding-top:12px;border-top:1px solid #dadce0;color:#5f6368;font-size:13px'>{foot}</div></div>")
     m = _message(_subject(company, job, text, tags), plain, rich)
     if key:
