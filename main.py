@@ -1,5 +1,6 @@
 import hashlib
 import os
+import random
 import re
 import sys
 import time
@@ -303,6 +304,8 @@ def run():
     companies = [c for c in db.companies() if not flt.offshore(c["name"])]
     if workday_down():
         companies = [c for c in companies if c["platform"] != "workday"]
+    # once workday says 429 the rest are skipped, so nobody should always be last
+    random.shuffle(companies)
     health = db.all_health()
     model = db.fit_model()
     # companies sit on different job boards, so a few at once is still polite
