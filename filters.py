@@ -461,7 +461,7 @@ BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|ba
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
-                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|cloud engineer|finance|financial|accounts (?:payable|receivable))\b", re.I)
+                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|regulatory|compliance|cloud engineer|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(
