@@ -195,7 +195,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             save([_row(company, job, reason="already sent from another board")])
             continue
         repost = db.is_repost(company["id"], job.title[:300], job.location[:500])
-        flags = [f"asks for {years} years" if years is not None else "no experience mentioned"]
+        flags = []
         if repost:
             flags.append("possible repost")
         if not text:

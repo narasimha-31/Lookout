@@ -75,12 +75,10 @@ def test_email_highlights_experience_and_tools(monkeypatch):
     job = Job("1", "Analyst - Cost", "Houston, TX", "https://x/1")
     jd = "<p class='sql'>2-5 years of relevant job-related experience</p><li>Strong SQL and Power BI skills, Excel</li>"
     rich = mail.job_email("Acme", job, jd, [], "Nov 06").get_body(("html",)).get_content()
-    mark = "<mark style='background:#fff3a3'>"
+    mark = "<mark style='background:#fff3a3;color:#202124'>"
     assert f"{mark}2-5 years</mark>" in rich
     assert f"{mark}SQL</mark>" in rich and f"{mark}Power BI</mark>" in rich and f"{mark}Excel</mark>" in rich
-    # tag attributes are left alone
-    assert "<p class='sql'>" in rich
-    assert "Tools</td><td><b>SQL, Power BI, Excel</b>" in rich
+    assert "Also mentioned</td>" in rich and ">SQL, Power BI, Excel</td>" in rich
 
 
 def test_email_without_description_has_no_tools_row(monkeypatch):
@@ -98,11 +96,36 @@ def test_plain_text_description_keeps_its_paragraphs(monkeypatch):
     jd = ("**To proceed, you must be at least 18 years of age.**\n  \n\n  \n**Job Description:**\nHandles tax reporting & more.\n\n"
           "+ Proficient in Excel\n+ 3+ years of experience in reporting\n§ Link (https://x/job\_1)")
     rich = mail.job_email("Acme", job, jd, [], "Nov 06").get_body(("html",)).get_content()
-    mark = "<mark style='background:#fff3a3'>"
-    assert "<p><b>To proceed, you must be at least 18 years of age.</b></p>" in rich
-    assert "<p><b>Job Description:</b><br>Handles tax reporting &amp; more.</p>" in rich
-    assert f"• Proficient in {mark}Excel</mark><br>• {mark}3+ years</mark> of experience" in rich
+    mark = "<mark style='background:#fff3a3;color:#202124'>"
+    assert ">To proceed, you must be at least 18 years of age.</p>" in rich
+    assert ">Handles tax reporting &amp; more.</p>" in rich
+    assert f">Proficient in {mark}Excel</mark></li>" in rich and f">{mark}3+ years</mark> of experience" in rich
     assert "job_1" in rich
+
+
+def test_body_puts_the_ask_first_and_drops_company_text(monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "a@b.c")
+    monkeypatch.setenv("ALERT_TO", "a@b.c")
+    job = Job("1", "Data Analyst", "Houston, TX; Pearland, TX", "https://x/1")
+    jd = ("<p>About Us</p><p>We are the best.</p><p>We will not sponsor visas for this position.</p><p>Needs 2 years of experience here.</p>"
+          "<p>Responsibilities</p><li>Build weekly reports for the operations team and explain what changed</li><li>Clean data from several sources and keep it correct</li><li>Work with managers to find out what they need to know</li><p>Required Qualifications:</p><li>SQL</li><li>Tableau preferred</li>"
+          "<p>Preferred Qualifications</p><li>Python</li><p>Benefits</p><li>Free lunch</li>"
+          "<p>Equal opportunity employer without regard to race or citizenship.</p>")
+    msg = mail.job_email("Acme", job, jd, ["sponsored 9 new H-1Bs in FY2026"], "Dec 23")
+    plain = msg.get_body(("plain",)).get_content()
+    assert plain.startswith("Apply: https://x/1")
+    for line in ("Years asked: 2 years", "Must have: SQL", "Nice to have: Python, Tableau", "We will not sponsor visas for this position.",
+                 "Sponsored 9 new H-1Bs in FY2026", "Houston, TX\nPearland, TX", "Needs 2 years of experience here."):
+        assert line in plain, line
+    assert plain.index("Requirements\n") < plain.index("What you would do\n")
+    for gone in ("Free lunch", "We are the best", "without regard"):
+        assert gone not in plain, gone
+
+
+def test_company_sponsorship_is_not_visa_sponsorship():
+    assert not mail._work_auth("Our Media & Sponsorship arm connects sponsors with fans.")
+    assert mail._work_auth("Applicants must be authorized to work without sponsorship.")
+    assert mail._work_auth("Must be a U.S. citizen.")
 
 
 def test_only_experience_years_are_highlighted(monkeypatch):
