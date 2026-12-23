@@ -599,6 +599,22 @@ def _rmk_list(c):
     return list(jobs.values())
 
 
+def _ld_place(found):
+    # one place or a list of them
+    places = []
+    for p in found if isinstance(found, list) else [found]:
+        a = p.get("address") if isinstance(p, dict) else None
+        if not isinstance(a, dict):
+            continue
+        country = a.get("addressCountry")
+        country = (country.get("name") if isinstance(country, dict) else country) or ""
+        # a code like IN would read as indiana
+        if len(country) < 4 or country.lower().startswith("united states"):
+            country = ""
+        places.append(", ".join(x for x in (a.get("addressLocality"), a.get("addressRegion"), country) if x))
+    return "; ".join(dict.fromkeys(x for x in places if x))
+
+
 def _sitemap_detail(c, job, headers=None, params=None):
     page = http("GET", job.url, headers=headers or {"Accept": "text/html"}, params=params).text
     for block in re.findall(r"<script[^>]*application/ld(?:\+|&#x2B;|&#43;)json[^>]*>(.*?)</script>", page, re.S):
@@ -608,9 +624,8 @@ def _sitemap_detail(c, job, headers=None, params=None):
             continue
         for item in data.get("@graph", [data]) if isinstance(data, dict) else data:
             if isinstance(item, dict) and item.get("@type") == "JobPosting":
-                place = ((item.get("jobLocation") or {}).get("address") or {}) if isinstance(item.get("jobLocation"), dict) else {}
                 job.title = html.unescape(html.unescape(item.get("title") or job.title))
-                job.location = ", ".join(x for x in (place.get("addressLocality"), place.get("addressRegion")) if x) or job.location
+                job.location = _ld_place(item.get("jobLocation")) or job.location
                 # experis leaves the address as "[addressLocality]"
                 plain = "[" in job.location and re.search(r'"jobLocation":"([^"]+)"', page)
                 if plain:

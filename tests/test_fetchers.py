@@ -1136,3 +1136,11 @@ def test_applicantstack(monkeypatch):
     monkeypatch.setattr(fetchers, "http", fake_http({"x/openings": Resp(text=row)}, []))
     j = fetchers.fetch_list({"platform": "applicantstack", "board": "x"})[0]
     assert (j.id, j.title, j.location) == ("a2", "Sales & Data Intern", "Norman, OK")
+
+
+def test_posting_places_can_be_a_list():
+    at = lambda city, region, country: {"address": {"addressLocality": city, "addressRegion": region, "addressCountry": country}}
+    assert fetchers._ld_place([at("Noida", "Uttar Pradesh", "India")]) == "Noida, Uttar Pradesh, India"
+    assert fetchers._ld_place([at("Torrance", "California", "United States"), at("", "", "Remote")]) == "Torrance, California; Remote"
+    assert fetchers._ld_place(at("Noida", "UP", "IN")) == "Noida, UP"
+    assert fetchers._ld_place(None) == ""
