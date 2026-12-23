@@ -90,7 +90,7 @@ DATA_ENGINEER = re.compile(r"\b(data|analytics|etl|databases?|cloud|snowflake|da
 
 
 def max_years(title):
-    return 2 if DATA_ENGINEER.search(title) else 4
+    return 3 if DATA_ENGINEER.search(title) else 4
 
 
 def title_ok(title, f):
@@ -525,8 +525,6 @@ def employer_title_drop(company, title):
     m = MEDICAL_TITLE.search(title)
     if m and not HEALTH_DATA.search(title):
         return f"medical title: {m[0]}"
-    if DATA_ENGINEER.search(title) and re.search(r"\b(senior|sr)\b", title, re.I):
-        return "senior data engineer"
     # risk and pricing are energy trading work too
     m = next((x for x in FINANCE_TITLE.finditer(title) if not (
         re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))), None)
@@ -563,6 +561,8 @@ FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore(?! te
 def jd_drop(title, location, text):
     """Why the description rules this job out, or None. Only for jobs with a description."""
     lines = [x for line in _required_lines(text) for x in _sentences(line) if not SOFT.search(x)]
+    if DATA_ENGINEER.search(title) and re.search(r"\b(senior|sr)\b", title, re.I) and years_required(text) is None:
+        return "senior data engineer, no years given"
     epic = next((x for line in _required_lines(text) for x in _sentences(line) if EPIC_EXP.search(x) and not SOFT.search(x)), None)
     if epic:
         return f"epic experience: {epic[:120]}"

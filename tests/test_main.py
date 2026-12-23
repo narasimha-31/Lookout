@@ -124,9 +124,9 @@ def test_experience_cutoff(world):
     assert main.check(company(), F)[0] == 2
 
 
-def test_analysts_cap_at_four_years_and_engineers_at_two(world):
+def test_analysts_cap_at_four_years_and_engineers_at_three(world):
     world["jobs"] = [job(1, "Data Engineer"), job(2, "BI Analyst"), job(3, "Data Analyst")]
-    world["jd"] = {"1": "<p>3 years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
+    world["jd"] = {"1": "<p>4 years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
                    "3": "<p>4+ years of experience with SQL</p>"}
     assert main.check(company(), F)[0] == 2
 
