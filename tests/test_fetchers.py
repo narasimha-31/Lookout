@@ -1174,3 +1174,12 @@ def test_workday_names_the_places_behind_a_count(monkeypatch):
         job = Job("/x", "GIS Analyst", listed, "u")
         fetchers._workday_detail({}, job)
         assert job.location == want
+
+
+def test_pay_kept_outside_the_description():
+    item = {"baseSalary": {"currency": "USD", "value": {"minValue": 100000, "maxValue": 150000, "unitText": "YEAR"}}}
+    assert fetchers._ld_pay(item) == "<p>Pay: $100,000 - $150,000 per year</p>"
+    assert fetchers._pay_line(37.5, 47, "per-hour-wage") == "<p>Pay: $37.50 - $47 per hour</p>"
+    assert fetchers._ld_pay({"baseSalary": {"currency": "CAD", "value": 5}}) == "" and fetchers._pay_line(0, 0) == "" and fetchers._pay_line("DOE", None) == ""
+    job = fetchers.Job("1", "Analyst", "", "", {"descriptionHtml": "<p>Hi</p>", "compensation": {"scrapeableCompensationSalarySummary": "$80K - $95K"}})
+    assert fetchers._ashby_detail({}, job) == "<p>Pay: $80K - $95K</p><p>Hi</p>"

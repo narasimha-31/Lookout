@@ -62,9 +62,33 @@ def _lever_list(c):
             for j in data]
 
 
+def _pay_line(low, high, unit=""):
+    """Pay kept in its own field, as a line the description can start with."""
+    try:
+        sums = [f"${float(x):,.2f}".replace(".00", "") for x in dict.fromkeys((low, high)) if x and float(x) >= 7]
+    except (TypeError, ValueError):
+        return ""
+    if not sums:
+        return ""
+    kind = next((k for k in ("hour", "week", "month", "day") if k in str(unit).lower()), "hour" if float(high or low) < 1000 else "year")
+    return f"<p>Pay: {' - '.join(sums)} per {kind}</p>"
+
+
+def _ld_pay(item):
+    base = item.get("baseSalary")
+    base = base[0] if isinstance(base, list) and base else base
+    if not isinstance(base, dict) or (base.get("currency") or "USD") != "USD":
+        return ""
+    v = base.get("value")
+    if not isinstance(v, dict):
+        v = {**base, "value": v}
+    return _pay_line(v.get("minValue") or v.get("value"), v.get("maxValue") or v.get("value"), v.get("unitText") or "")
+
+
 def _lever_detail(c, job):
     j = job.raw
-    parts = [j.get("description") or ""]
+    pay = j.get("salaryRange") or {}
+    parts = [_pay_line(pay.get("min"), pay.get("max"), pay.get("interval")) if pay.get("currency") == "USD" else "", j.get("description") or ""]
     for section in j.get("lists") or []:
         parts.append(f"<h3>{section.get('text', '')}</h3><ul>{section.get('content', '')}</ul>")
     parts.append(j.get("additional") or "")
@@ -77,7 +101,8 @@ def _ashby_list(c):
 
 
 def _ashby_detail(c, job):
-    return job.raw.get("descriptionHtml") or ""
+    pay = (job.raw.get("compensation") or {}).get("scrapeableCompensationSalarySummary")
+    return (f"<p>Pay: {pay}</p>" if pay else "") + (job.raw.get("descriptionHtml") or "")
 
 
 def _cap(c):
@@ -665,7 +690,8 @@ def _sitemap_detail(c, job, headers=None, params=None):
                 plain = "[" in job.location and re.search(r'"jobLocation":"([^"]+)"', page)
                 if plain:
                     job.location = plain[1]
-                return html.unescape(item.get("description") or "")
+                desc = html.unescape(item.get("description") or "")
+                return desc and _ld_pay(item) + desc
     # phenom sites like teksystems keep the posting in page data
     if "phApp.ddo" in page:
         found = ((_phenom_data(page).get("jobDetail") or {}).get("data") or {}).get("job") or {}
@@ -1458,7 +1484,9 @@ def _adp_list(c):
 
 def _adp_detail(c, job):
     data = http("GET", f"{ADP}careercenter/public/events/staffing/v1/job-requisitions/{job.id}", params=_adp_params(c)).json()
-    return data.get("requisitionDescription") or ""
+    pay = job.raw.get("payGradeRange") or {}
+    low, high = ((pay.get(k) or {}).get("amountValue") for k in ("minimumRate", "maximumRate"))
+    return _pay_line(low, high) + (data.get("requisitionDescription") or "")
 
 
 def _eog_list(c):
