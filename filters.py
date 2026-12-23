@@ -86,8 +86,11 @@ def _roles(title, f):
                 yield role, bool(_matches(f["title_include"] if role in ("analyst", "planner") else CORE_DOMAINS, title))
 
 
+DATA_ENGINEER = re.compile(r"\b(data|analytics|etl|databases?|cloud|snowflake|databricks|big data|warehouse|bi|business intelligence)\b.*\bengineers?\b", re.I)
+
+
 def max_years(title):
-    return 4
+    return 2 if DATA_ENGINEER.search(title) else 4
 
 
 def title_ok(title, f):
@@ -463,6 +466,14 @@ MEDICAL_TEXT = re.compile(
     r"|care management|population health|value-based care|formulary|hospitals?|health systems?|clinics?|physicians?"
     r"|encounter data|epic clarity|epic caboodle)\b", re.I)
 
+# claims, clinical or patient data is fine when the job is data or reporting work
+HEALTH_DATA = re.compile(r"^(?=.*\b(data|bi|business intelligence|analytics|reports?|reporting|sql|power bi|tableau|etl|dashboards?)\b)"
+                         r"(?=.*\b(analysts?|engineers?|developers?|writer|consultant|intern)\b)"
+                         r"(?!.*\b(epic|cerner|meditech|ecw|pharmacy|pharmacist|nurse|nursing|340b)\b)", re.I)
+# epic certification only comes through an employer
+EPIC_EXP = re.compile(r"\bEpic\b.{0,60}(?i:certif|experience|proficien|build|required)|(?i:experience|certif\w*|proficien\w*|knowledge|expertise)\b.{0,60}\bEpic\b"
+                      r"|\b(Caboodle|Cogito|Epic Clarity|Clarity (database|reporting|tables))\b")
+
 
 # vc boards relist these under other names, so the company being paused is not enough
 FINANCE_EMPLOYER = re.compile(
@@ -512,8 +523,10 @@ def employer_title_drop(company, title):
     if FINANCE_EMPLOYER.search(company):
         return "finance employer"
     m = MEDICAL_TITLE.search(title)
-    if m:
+    if m and not HEALTH_DATA.search(title):
         return f"medical title: {m[0]}"
+    if DATA_ENGINEER.search(title) and re.search(r"\b(senior|sr)\b", title, re.I):
+        return "senior data engineer"
     # risk and pricing are energy trading work too
     m = next((x for x in FINANCE_TITLE.finditer(title) if not (
         re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))), None)
@@ -550,8 +563,11 @@ FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore(?! te
 def jd_drop(title, location, text):
     """Why the description rules this job out, or None. Only for jobs with a description."""
     lines = [x for line in _required_lines(text) for x in _sentences(line) if not SOFT.search(x)]
+    epic = next((x for line in _required_lines(text) for x in _sentences(line) if EPIC_EXP.search(x) and not SOFT.search(x)), None)
+    if epic:
+        return f"epic experience: {epic[:120]}"
     medical = medical_text(text)
-    if medical:
+    if medical and not HEALTH_DATA.search(title):
         return "medical work: " + ", ".join(medical[:4])
     # a preferred sql still marks a technical job, excel or sap alone never does
     if not (TECH_REQUIRED.search(text) or R_TOOL.search(text)):

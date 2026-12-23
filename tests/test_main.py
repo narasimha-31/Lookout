@@ -124,15 +124,15 @@ def test_experience_cutoff(world):
     assert main.check(company(), F)[0] == 2
 
 
-def test_every_role_caps_at_four_years(world):
-    world["jobs"] = [job(1, "Data Engineer"), job(2, "Data Engineer II"), job(3, "Data Analyst")]
-    world["jd"] = {"1": "<p>5 years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
+def test_analysts_cap_at_four_years_and_engineers_at_two(world):
+    world["jobs"] = [job(1, "Data Engineer"), job(2, "BI Analyst"), job(3, "Data Analyst")]
+    world["jd"] = {"1": "<p>3 years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
                    "3": "<p>4+ years of experience with SQL</p>"}
     assert main.check(company(), F)[0] == 2
 
 
 def test_senior_titles_cap_at_four_years(world):
-    world["jobs"] = [job(1, "Senior Data Analyst"), job(2, "Sr. Analytics Analyst"), job(3, "Senior Data Engineer")]
+    world["jobs"] = [job(1, "Senior Data Analyst"), job(2, "Sr. Analytics Analyst"), job(3, "Senior BI Analyst")]
     world["jd"] = {"1": "<p>5+ years of experience with SQL</p>", "2": "<p>4 years of experience with SQL</p>",
                    "3": "<p>Great team, SQL daily</p>"}
     # no years stated still goes out, the reader may have missed them

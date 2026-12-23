@@ -12,7 +12,7 @@ def reason(p):
 
 
 def test_real_postings():
-    want = {"totalenergies": "auto-reject employer", "mdanderson": "medical work", "adi": "sponsorship",
+    want = {"totalenergies": "auto-reject employer", "mdanderson": "epic experience", "adi": "sponsorship",
             "homedepot": "auto-reject employer", "stripe": "big brand", "hpe": "no technical skill", "southerngas": "auto-reject employer",
             "capone": "finance employer"}
     for key, start in want.items():
@@ -103,15 +103,19 @@ def test_contract_roles():
 
 
 def test_medical_jobs():
-    assert flt.employer_title_drop("Acme", "Claims Data Analyst") == "medical title: Claims"
+    assert flt.employer_title_drop("Acme", "Claims Data Analyst") is None
+    assert flt.employer_title_drop("Acme", "Claims Analyst") == "medical title: Claims"
+    assert flt.employer_title_drop("Acme", "Clinical Reporting Analyst") is None
+    assert flt.employer_title_drop("Acme", "Clinical Data Coordinator") == "medical title: Clinical"
+    assert flt.employer_title_drop("Acme", "Pharmacy Data Analyst") == "medical title: Pharmacy"
     assert flt.employer_title_drop("Acme", "Epic Clarity Report Writer") == "medical title: Epic"
     assert flt.employer_title_drop("Acme", "Revenue Cycle Analyst") == "medical title: Revenue Cycle"
     assert flt.employer_title_drop("Acme", "340B Program Analyst") == "medical title: 340B"
     assert flt.employer_title_drop("Acme", "Data Analyst") is None
     assert flt.employer_title_drop("Acme", "Hospitality Data Analyst") is None
     base = "Requirements\n- 2+ years with SQL and Python\n"
-    assert flt.jd_drop("Data Analyst", "", base + "- Experience with Medicare and Medicaid data\n") == "medical work: Medicare, Medicaid"
-    assert flt.jd_drop("Data Analyst", "", "Requirements\n- SQL and Python\n- Knowledge of HIPAA and PHI handling\n") == "medical work: HIPAA, PHI"
+    assert flt.jd_drop("Operations Analyst", "", base + "- Experience with Medicare and Medicaid data\n") == "medical work: Medicare, Medicaid"
+    assert flt.jd_drop("Analyst", "", "Requirements\n- SQL and Python\n- Knowledge of HIPAA and PHI handling\n") == "medical work: HIPAA, PHI"
     # a hospital's own pages mention patients and hipaa, the role itself is plain data work
     hospital = ("About us\nOur hospital and clinics serve patients across Texas. We follow HIPAA.\n"
                 "Requirements\n- 2+ years with SQL and Python\nBenefits\nPhysicians and staff get great care.\n")
@@ -178,3 +182,19 @@ def test_fair_chance_notice_is_not_a_clearance():
               "federal, state, and local laws and/or security clearance requirements, including, as applicable:")
     assert not flt.dealbreakers(notice, f)
     assert flt.dealbreakers("Active security clearance required.", f)
+
+
+def test_health_data_jobs_pass_unless_they_need_epic():
+    base = "Requirements\n- 2+ years with SQL and Python\n"
+    assert flt.jd_drop("Data Analyst", "", base + "- Experience with Medicare and Medicaid claims\n") is None
+    for line in ("- Epic certification required\n", "- Experience with Epic Clarity\n", "- Knowledge of Caboodle\n"):
+        assert flt.jd_drop("Data Analyst", "", base + line).startswith("epic experience"), line
+    assert flt.jd_drop("Data Analyst", "", base + "- Epic experience preferred\n") is None
+    assert flt.jd_drop("Data Analyst", "", base + "- Write epics and user stories\n") is None
+
+
+def test_data_engineers_get_two_years():
+    assert flt.max_years("Data Engineer II") == flt.max_years("Azure Cloud Engineer") == 2
+    assert flt.max_years("Data Analyst") == flt.max_years("BI Developer") == 4
+    assert flt.employer_title_drop("Acme", "Sr. Data Engineer") == "senior data engineer"
+    assert flt.employer_title_drop("Acme", "Senior Data Analyst") is None
