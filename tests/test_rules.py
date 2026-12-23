@@ -186,7 +186,7 @@ def test_fair_chance_notice_is_not_a_clearance():
 
 def test_health_data_jobs_pass_unless_they_need_epic():
     base = "Requirements\n- 2+ years with SQL and Python\n"
-    assert flt.jd_drop("Data Analyst", "", base + "- Experience with Medicare and Medicaid claims\n") is None
+    assert flt.jd_drop("Data Analyst", "", base + "- Experience with Medicare and Medicaid data\n") is None
     for line in ("- Epic certification required\n", "- Experience with Epic Clarity\n", "- Knowledge of Caboodle\n"):
         assert flt.jd_drop("Data Analyst", "", base + line).startswith("epic experience"), line
     assert flt.jd_drop("Data Analyst", "", base + "- Epic experience preferred\n") is None
@@ -199,3 +199,22 @@ def test_data_engineers_get_three_years():
     assert flt.jd_drop("Sr. Data Engineer", "", "Great team, SQL daily") == "senior data engineer, no years given"
     assert flt.jd_drop("Sr. Data Engineer", "", "Requirements\n- 3 years of experience with SQL\n") is None
     assert flt.jd_drop("Data Engineer", "", "Great team, SQL daily") is None
+
+
+def test_health_insurance_claims_experience_is_out():
+    base = "Requirements\n- 2+ years with SQL and Python\n"
+    for line in ("- 2 years of experience with healthcare claims data\n", "- Knowledge of Facets\n", "- Medical claims experience\n"):
+        assert flt.jd_drop("Data Analyst", "", base + line).startswith("claims experience"), line
+    for line in ("- Claims data experience preferred\n", "- Experience with Oracle ERP and SAP\n", "- Knowledge of healthcare data\n",
+                 "- Our team investigates claims about product quality\n"):
+        assert flt.jd_drop("Data Analyst", "", base + line) is None, line
+
+
+def test_company_systems_are_out_except_in_healthcare():
+    text = "Requirements\n- SQL\n- Experience with Oracle ERP\n"
+    assert flt.work_tool("Acme", "Data Analyst", text) == "Experience with Oracle ERP"
+    assert flt.work_tool("Cigna", "Data Analyst", text) is None
+    assert flt.work_tool("Acme", "Workday Analyst", "SQL")
+    for line in ("Experience with SAP", "Experience with SAP or Oracle ERP", "Experience with an ERP such as NetSuite",
+                 "NetSuite experience preferred", "You will work a normal workday"):
+        assert flt.work_tool("Acme", "Data Analyst", f"Requirements\n- {line}\n") is None, line

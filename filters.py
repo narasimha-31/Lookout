@@ -474,6 +474,35 @@ HEALTH_DATA = re.compile(r"^(?=.*\b(data|bi|business intelligence|analytics|repo
 EPIC_EXP = re.compile(r"\bEpic\b.{0,60}(?i:certif|experience|proficien|build|required)|(?i:experience|certif\w*|proficien\w*|knowledge|expertise)\b.{0,60}\bEpic\b"
                       r"|\b(Caboodle|Cogito|Epic Clarity|Clarity (database|reporting|tables))\b")
 
+CLAIMS_EXP = re.compile(r"\b(?-i:Facets|QNXT)\b"
+                        r"|\b(experience|knowledge|proficien\w*|understanding|expertise|background)\b.{0,80}"
+                        r"\b(claims? (data|processing|adjudication|systems?|analysis|analytics)|(health ?care|health|medical|insurance|payer|medicare|medicaid|pharmacy|facility|professional) claims?)\b"
+                        r"|\b(claims? (data|processing|adjudication|systems?|analysis|analytics)|(health ?care|health|medical|insurance|payer|medicare|medicaid|pharmacy) claims?)\b.{0,30}\bexperience\b", re.I)
+
+HEALTH_EMPLOYER = re.compile(r"health|hospital|\bmedical\b|medicine|cancer|kettering|cedars|geisinger|ascension|sutter|providence|kaiser|mount sinai"
+                             r"|intermountain|trinity|davita|humana|centene|cigna|elevance|molina|optum|\bcvs\b|labcorp|quest diagnostics|mckesson"
+                             r"|cencora|upmc|md anderson|children's|\bhca\b|lifepoint|iqvia|dana-farber|gainwell|caresource|cotiviti|southwestern", re.I)
+# company systems nobody can practice at home; sap is fine
+WORK_TOOLS = re.compile(r"\b(Workday|Oracle (ERP|EBS|E-Business|Fusion|Cloud ERP|Financials|HCM)|PeopleSoft|JD ?Edwards|JDE|NetSuite|Anaplan|Hyperion|Essbase"
+                        r"|OneStream|BlackLine|Blue ?Yonder|JDA|Kinaxis|Allegro|Endur|RightAngle|TriplePoint)\b")
+# "an erp like oracle or netsuite" is met by knowing sap
+TOOL_CHOICE = re.compile(r"\bSAP\b|\bor\b.{0,25}\b(similar|other|another|comparable|equivalent|related)\b|such as|e\.g|\blike\b|\bsimilar\b|\basset\b|one (or more )?of|combination|\[eg", re.I)
+
+
+_ASK = r"(?i:experience|knowledge|proficien\w*|expertise|hands-on|certif\w*|configur\w*|administration)"
+TOOL_ASK = re.compile(rf"{_ASK}.{{0,60}}{WORK_TOOLS.pattern}|{WORK_TOOLS.pattern}.{{0,40}}{_ASK}")
+
+
+def work_tool(company, title, text):
+    """The required line naming a company system, or None. Healthcare only rules out epic and claims."""
+    if HEALTH_EMPLOYER.search(company):
+        return None
+    m = WORK_TOOLS.search(title)
+    if m:
+        return title
+    return next((x for line in _required_lines(text) for x in _sentences(line)
+                 if TOOL_ASK.search(x) and not SOFT.search(x) and not TOOL_CHOICE.search(x)), None)
+
 
 # vc boards relist these under other names, so the company being paused is not enough
 FINANCE_EMPLOYER = re.compile(
@@ -566,6 +595,10 @@ def jd_drop(title, location, text):
     epic = next((x for line in _required_lines(text) for x in _sentences(line) if EPIC_EXP.search(x) and not SOFT.search(x)), None)
     if epic:
         return f"epic experience: {epic[:120]}"
+    claims = next((x for line in _required_lines(text) for x in _sentences(line) if CLAIMS_EXP.search(x) and not SOFT.search(x)
+                   and not re.match(r"develops?\b", x.strip(), re.I)), None)
+    if claims:
+        return f"claims experience: {claims[:120]}"
     medical = medical_text(text)
     if medical and not HEALTH_DATA.search(title):
         return "medical work: " + ", ".join(medical[:4])
