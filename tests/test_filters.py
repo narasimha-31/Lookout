@@ -1,4 +1,4 @@
-from filters import (software_required, abroad, dealbreakers, html_to_text, location_ok, years_required, pay, pay_floor, skills_ok, student_only,
+from filters import (employer_title_drop, software_required, abroad, dealbreakers, html_to_text, location_ok, years_required, pay, pay_line, pay_floor, skills_ok, student_only,
                      title_maybe, title_ok, title_wide)
 
 F = {
@@ -257,6 +257,21 @@ def test_pay():
     assert pay("The anticipated salary range is $115, 000 to $120, 000 at the start.") == "$115, 000 to $120, 000"
 
 
+def test_pay_with_unit():
+    for text, want in [("Chicago - $37.00-$47.00 Per Hr Description", "$37.00-$47.00 an hour"), ("Contract - $53-63 Per HR", "$53-63 an hour"),
+                       ("Pay Range: $20.00 to $22..00/hour*", "$20.00 to $22.00 an hour"), ("Pay Range $19—$26 USD", "$19—$26 an hour"),
+                       ("Pay Range ($35.12 - $52.67)", "$35.12 - $52.67 an hour"), ("Pay Rate: $31.68 Job Overview", "$31.68 an hour"),
+                       ("Pay: 100K-150K Annually", "100K-150K a year"), ("80,000.00 - 95,000.00 USD Annual", "80,000.00 - 95,000.00 a year"),
+                       ("Salary $70,000 - $85,000", "$70,000 - $85,000 a year"), ("pays $2,100 per week", "$2,100 a week"),
+                       ("salary range: $131.900,00 to $184.100,00", "$131,900 to $184,100 a year"),
+                       ("Salary Range: $110 000,00 - $125 000,00 In addition", "$110,000 - $125,000 a year")]:
+        assert pay_line(text) == want
+    for text in ("LMI invests $120+ billion of capital", "Launched with a $10B partnership", "sales greater than $2 billion",
+                 "salary range is displayed as a $0 amount", "take 10-15 calls per hour", "minimum wage is $15"):
+        assert pay_line(text) is None
+    assert pay_floor("$74.00-$84.00 per Hr") == 74 * 2080 and pay_floor("pays $2,100 per week") is None
+
+
 def test_pay_floor():
     assert pay_floor("Pay range: $173,000.00 to $242,500.00") == 173000
     assert pay_floor("Salary: $70,000 - $85,000 per year") == 70000
@@ -390,3 +405,16 @@ def test_state_code_before_a_street_is_ours():
                   "Lebanon, PA", "North Wales, PA, United States"):
         assert location_ok(place, F), place
     assert not location_ok("IN-Pune", F) and not location_ok("CA-Ontario-Toronto", F)
+
+
+def test_software_titles_drop_even_with_data():
+    assert employer_title_drop("Aledade", "Software Engineer II - Data Platform")
+    assert not employer_title_drop("Aledade", "Data Engineer")
+
+
+def test_months_of_experience_count_as_years():
+    assert years_required("Requested Qualification:\n\n60 Months Demonstrated hands-on experience with SQL programming\n36 Months analytics experience") == 5
+    assert years_required("Requirements\n- 24 months of experience with SQL") == 2
+    assert years_required("Duration: 24 Months\nRequirements\n- 1 year of experience with SQL") == 1
+    assert years_required("Requirements\n- 12-24 months contract, SQL experience") is None
+    assert years_required("Requirements\n- 6–12 months of related experience with SQL") is None

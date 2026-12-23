@@ -8,7 +8,14 @@ YEARS = re.compile(r"(?<![\d.])(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\]
                    r"(?:(?:or more|or greater|plus)\s+)?(?:(?:years?|yrs?)\b|(?=\s+of\s+experience))", re.I)
 # "$115, 000" shows up with a stray space after the comma
 NUM = r"(?:\d{1,3}(?:,\s?\d{3})+|\d+)(?:\.\d+)?"
-PAY = re.compile(rf"\$\s?{NUM}\s*[kK]?(?:\s*(?:-|–|to)\s*\$?\s?{NUM}\s*[kK]?)?")
+UNIT = r"(?:(?:/|\bper\b|\ban?\b)\s*(?P<{0}>hr|hour|h|year|yr|annum|week|wk|month|day)s?\b|\b(?P<{0}x>hourly|annually|annual|yearly|weekly|monthly)\b)"
+_BETWEEN = r"(?:\s*USD)?(?:\s*(?:/|\bper\b|\ban?\b)\s*(?:hr|hour|year|yr|annum)\b\.?)?\s*(?:-|–|—|\bto\b|\band\b(?=\s*\$))\s*"
+PAY = re.compile(rf"\$\s?{NUM}\s*(?:[kK]\b)?(?:{_BETWEEN}(?:USD\s*)?\$?\s?{NUM}\s*(?:[kK]\b)?)?")
+# "100K-150K Annually" and "80,000.00 - 95,000.00 USD Annual" have no dollar sign
+PAY_BARE = re.compile(rf"(?<![\d$.,])(?:USD\s*)?{NUM}\s*(?:[kK]\b)?\s*(?:-|–|—|\bto\b)\s*(?:USD\s*)?{NUM}\s*(?:[kK]\b)?(?=\s*(?:USD\b|{UNIT.format('b')}))", re.I)
+PAY_WORD = re.compile(r"\b(pay|rate|salary|compensation|wages?|hourly|range)\b", re.I)
+PAY_UNIT = re.compile(rf"^[\s*().]*(?:USD|US dollars)?[\s*().,]*{UNIT.format('u')}", re.I)
+UNITS = {"h": "an hour", "y": "a year", "a": "a year", "w": "a week", "m": "a month", "d": "a day"}
 
 
 def _matches(terms, text, flags=re.I):
@@ -367,7 +374,16 @@ def not_cs(text, title=""):
     team = FINANCE_TEAM.search(text)
     return team[0] if team and not DATA_TITLE.search(title) else None
 
+# "60 Months hands-on experience" on state contracts
+MONTHS = re.compile(r"(?<!\d)(?<!\d[–—-])(?<!\d [–—-] )(?<!to )(\d{2,3})\+?\s*months?\b(?=[^.\n]{0,120}\b(?:experience|proficiency|understanding|hands-on)\b)(?![^.\n]{0,40}\b(?:contract|duration|assignment|probation|extension)\b)", re.I)
+
+
+def months_to_years(text):
+    return MONTHS.sub(lambda m: f"{int(m[1]) // 12} years" if int(m[1]) >= 12 else m[0], text)
+
+
 def years_required(text):
+    text = months_to_years(text)
     # every required line has to be met, so the biggest counts; "or" lines are other ways in
     groups, joined = [], False
     for line in _required_lines(text):
@@ -410,19 +426,41 @@ def years_required(text):
 LEVEL_LINE = re.compile(r"\blevel\b.{0,40}\brequires\b", re.I)
 
 
-def pay(text):
-    text = _clean(text)
-    for m in PAY.finditer(text):
-        before = re.split(r"[.\n]\s", text[max(0, m.start() - 150):m.start()])[-1]
-        after = text[m.end():m.end() + 20]
+def _pay(text):
+    """The first posted pay and its unit letter, or None."""
+    text = re.sub(r"(\d)\.\.(\d)", r"\1.\2", _clean(text))
+    # "$131.900,00" and "$110 000,00" are thousands
+    text = re.sub(r"\$\s?(\d{2,3})[. ](\d{3})(?:,00)?(?!\d)", r"$\1,\2", text)
+    for m in [*PAY.finditer(text), *PAY_BARE.finditer(text)]:
+        lead = text[max(0, m.start() - 150):m.start()]
+        before = re.split(r"[.\n]\s", lead)[-1]
+        after = text[m.end():m.end() + 30]
         # "employee referral: $250" or a signing bonus is not the salary
-        if re.search(r"referral|bonus|stipend|reimburs|allowance|gift|credit|donat|charit|match|contribut|tuition|relocat", before, re.I):
+        if re.search(r"referral|bonus|stipend|reimburs|allowance|gift|credit|donat|charit|match|contribut|tuition|relocat|co-?pay|minimum wage", before, re.I):
             continue
-        hourly = re.search(r"^\s*(/\s*h(ou)?r|per hour|an hour|hourly)", after, re.I)
-        amount = float(re.sub(r"[^\d.]", "", m.group(0).split("-")[0].split("–")[0].split("to")[0]) or 0)
-        if hourly or amount >= 1000 or re.search(r"\d\s*[kK]", m.group(0)):
-            return m.group(0).strip()
+        if re.match(r"\s*\+?\s*(billion|million|trillion|bn\b|mm?\b)|\s*\+?B\b", after, re.I):
+            continue
+        shown = m.group(0).strip()
+        low = re.split(r"-|–|—|\bto\b|\band\b", shown)[0]
+        amount = float(re.sub(r"[^\d.]", "", low).strip(".") or 0)
+        unit = PAY_UNIT.match(after)
+        unit = (unit["u"] or unit["ux"])[0].lower() if unit else None
+        big = amount >= 1000 or re.search(r"\d\s*[kK]\b", shown)
+        # a small number with no unit needs pay words right before it
+        if big or (unit == "h" and amount >= 7) or (not unit and 7 <= amount <= 250 and PAY_WORD.search(lead[-60:]) and "$" in shown):
+            return shown, unit or ("y" if amount >= 10_000 or re.search(r"\d\s*[kK]\b", shown) else "h" if amount <= 250 else None)
     return None
+
+
+def pay(text):
+    found = _pay(text)
+    return found and found[0]
+
+
+def pay_line(text):
+    """Pay with its unit, "$37.00-$47.00 an hour"."""
+    found = _pay(text)
+    return found and " ".join(filter(None, [found[0], UNITS.get(found[1])]))
 
 
 # a posted floor above this is past entry level
@@ -431,10 +469,10 @@ PAY_MAX = 130_000
 
 def pay_floor(text):
     """The lowest posted pay as a yearly amount, or None."""
-    p = pay(text)
-    if not p:
+    p, unit = _pay(text) or (None, None)
+    if not p or unit in ("w", "m", "d"):
         return None
-    low = re.split(r"\s*(?:-|–|\bto\b)\s*", p)[0]
+    low = re.split(r"\s*(?:-|–|—|\bto\b|\band\b)\s*", p)[0]
     n = float(re.sub(r"[^\d.]", "", low).rstrip(".") or 0)
     # "$120-150k" puts the k only on the top end
     if re.search(r"\d\s*[kK]", low) or (n < 1000 and re.search(r"[kK]$", p)):
@@ -461,7 +499,7 @@ BIG = re.compile(r"^(amazon|aws|google|microsoft|meta|apple|visa|cisco|stripe|ba
 EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate\b", re.I)
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
-                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|regulatory|compliance|cloud engineer|finance|financial|accounts (?:payable|receivable))\b", re.I)
+                        r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|regulatory|compliance|cloud engineer|software|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(
