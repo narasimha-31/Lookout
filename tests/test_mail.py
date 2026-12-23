@@ -8,13 +8,21 @@ def test_job_email(monkeypatch):
     job = Job("1", "Data Analyst", "Houston, TX", "https://x/1")
     msg = mail.job_email("Acme", job, "<p>Pay $70,000 - $85,000</p>Line one&amp;#xa;&#xa;Line two",
                          ["possible repost"], "Nov 02, 08:25 AM CT")
-    assert msg["Subject"] == "New role at Acme: Data Analyst, Houston, TX"
+    assert msg["Subject"] == "yrs ? | Data Analyst | Acme | Houston, TX"
     plain = msg.get_body(("plain",)).get_content()
     rich = msg.get_body(("html",)).get_content()
     assert "#xa" not in plain and "#xa" not in rich
     assert "Line one" in plain and "Line two" in plain
     assert "$70,000 - $85,000" in plain
     assert "href='https://x/1'" in rich and "possible repost" in rich
+
+
+def test_subject_shows_years_place_and_tools():
+    job = Job("1", "Data Analyst", "431 S 18th St, Columbus, OH, 43205, United States; Dayton, OH", "u")
+    text = "Requirements\n- 1+ years of experience with Tableau, dbt, SAP and SQL"
+    assert mail._subject("Ohio State", job, text, ["H-1B"]) == "H-1B | 1 yr | Data Analyst | Ohio State | Columbus, OH | SQL, SAP, Tableau"
+    assert mail._short_place("United States; Remote") == "Remote"
+    assert mail._short_place("United States") == "US" and mail._short_place("") == "location ?"
 
 
 def test_email_has_fit_row_and_job_header(monkeypatch):

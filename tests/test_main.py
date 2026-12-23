@@ -83,8 +83,8 @@ def test_email_shows_when_the_board_first_posted_it(world, monkeypatch):
     world["jobs"] = [old, new, bare]
     main.check(company(), F)
     text = [m.get_body(("plain",)).get_content() for m in mails]
-    assert mails[0]["Subject"].startswith("[POSTED JUL 23] ") and "First posted: Jul 23, 2026 (" in text[0]
-    assert "POSTED" not in mails[1]["Subject"] and "First posted: " in text[1] and "(today)" in text[1]
+    assert mails[0]["Subject"].startswith("OLD JUL 23 | ") and "First posted: Jul 23, 2026 (" in text[0]
+    assert "OLD" not in mails[1]["Subject"] and "First posted: " in text[1] and "(today)" in text[1]
     assert "First posted" not in text[2]
 
 
@@ -93,7 +93,7 @@ def test_broken_model_still_emails(world, monkeypatch):
     monkeypatch.setattr(main.db, "fit_model", lambda: None)
     world["jobs"] = [job(1)]
     main.run()
-    assert world["sent"] == ["New role at Acme: Data Analyst, Houston, TX"]
+    assert world["sent"] == ["yrs ? | Data Analyst | Acme | Houston, TX | SQL"]
 
 
 def test_first_run_saves_all_and_sends_nothing(world):
@@ -105,7 +105,7 @@ def test_first_run_saves_all_and_sends_nothing(world):
 def test_new_matching_job_is_emailed_once(world):
     world["jobs"] = [job(1)]
     assert main.check(company(), F)[0] == 1
-    assert world["sent"] == ["New role at Acme: Data Analyst, Houston, TX"]
+    assert world["sent"] == ["yrs ? | Data Analyst | Acme | Houston, TX | SQL"]
     assert main.check(company(), F)[0] == 0
 
 
@@ -174,7 +174,7 @@ def test_one_failing_company_does_not_stop_others(world, monkeypatch, capsys):
     world["fail"] = {1}
     world["jobs"] = [job(1)]
     assert main.run() == (2, 1)
-    assert sorted(world["sent"]) == ["Acme fetch failed", "New role at Acme: Data Analyst, Houston, TX"]
+    assert sorted(world["sent"]) == ["Acme fetch failed", "yrs ? | Data Analyst | Acme | Houston, TX | SQL"]
     out = capsys.readouterr().out
     assert out.splitlines()[-1] == "checked 2 companies, 1 new jobs, 1 failed"
 
@@ -224,7 +224,7 @@ def test_one_empty_read_sends_no_email(world, monkeypatch):
     main.run()
     world["jobs"] = [job(1)]
     main.run()
-    assert world["sent"] == ["New role at Acme: Data Analyst, Houston, TX"]
+    assert world["sent"] == ["yrs ? | Data Analyst | Acme | Houston, TX | SQL"]
     assert world["health"][1]["last_error"] is None
 
 
@@ -243,7 +243,7 @@ def test_portfolio_email_names_startup(world):
     world["jd"] = {"1": ""}
     c = {**company(), "name": "Accel portfolio"}
     assert main.check(c, F)[0] == 1
-    assert world["sent"] == ["[NO JD] New role at Startup Co (via Accel portfolio): Data Analyst, Austin, TX"]
+    assert world["sent"] == ["NO JD | Data Analyst | Startup Co (via Accel portfolio) | Austin, TX"]
 
 
 def test_unchanged_board_skips_database(world, monkeypatch):
@@ -253,7 +253,7 @@ def test_unchanged_board_skips_database(world, monkeypatch):
     lookups = []
     monkeypatch.setattr(main.db, "seen_ids", lambda cid, ids: lookups.append(cid) or set())
     main.run()
-    assert lookups == [] and world["sent"] == ["New role at Acme: Data Analyst, Houston, TX"]
+    assert lookups == [] and world["sent"] == ["yrs ? | Data Analyst | Acme | Houston, TX | SQL"]
     world["jobs"] = [job(1), job(2, "BI Analyst")]
     main.run()
     assert lookups == [1]
@@ -299,8 +299,8 @@ def test_senior_titles_need_a_low_years_ask(world):
     world["jd"] = {"1": "<p>2-3 years of experience in SQL</p>", "2": "<p>5+ years of experience</p>", "3": "<p>Great team, Python daily</p>"}
     f = {**F, "title_exclude": []}
     assert main.check(company(), f)[0] == 2
-    assert world["sent"] == ["New role at Acme: Senior Data Analyst, Houston, TX",
-                             "New role at Acme: Senior Data Analyst II, Houston, TX"]
+    assert world["sent"] == ["2 yrs | Senior Data Analyst | Acme | Houston, TX | SQL",
+                             "yrs ? | Senior Data Analyst II | Acme | Houston, TX | Python"]
 
 
 def test_weekly_audit_ignores_jobs_outside_the_us(world, monkeypatch):
@@ -410,7 +410,7 @@ def test_title_place_counts_when_location_missing(world):
                      job(2, "Data Analyst - Remote", loc="")]
     world["jd"] = {"1": "<p>Werkstudent Insights & Analytics, Power BI und Excel</p>"}
     assert main.check(company(), {**F, "title_include": ["analy"], "locations_blocked": ["Germany"]})[0] == 1
-    assert world["sent"] == ["New role at Acme: Data Analyst - Remote, location not listed"]
+    assert world["sent"] == ["yrs ? | Data Analyst - Remote | Acme | Remote | SQL"]
 
 
 def test_wide_titles_need_a_real_data_tool(world):
@@ -624,14 +624,14 @@ def test_contract_role_is_tagged_in_subject(world):
     world["jobs"] = [job(1)]
     world["jd"] = {"1": "Duration: 6 months\nRequirements\n- 2+ years with SQL and Python\n"}
     main.check(company(), F)
-    assert world["sent"] == ["[CONTRACT] New role at Acme: Data Analyst, Houston, TX"]
+    assert world["sent"] == ["CONTRACT | 2 yrs | Data Analyst | Acme | Houston, TX | SQL, Python"]
 
 
 def test_h1b_sponsor_is_tagged_in_subject(world):
     world["jobs"] = [job(1)]
     world["jd"] = {"1": "Requirements\n- 2+ years with SQL and Python\n"}
     main.check({**company(), "h1b_new": 430}, F)
-    assert world["sent"] == ["[H-1B SPONSOR] New role at Acme: Data Analyst, Houston, TX"]
+    assert world["sent"] == ["H-1B | 2 yrs | Data Analyst | Acme | Houston, TX | SQL, Python"]
 
 
 def test_title_from_the_posting_is_checked_again(world, monkeypatch):

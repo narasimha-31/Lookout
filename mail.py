@@ -7,7 +7,7 @@ import re
 import smtplib
 from email.message import EmailMessage
 
-from filters import TOOLS, YEARS, html_to_text, pay
+from filters import TOOLS, YEARS, html_to_text, pay, years_required
 
 MARK = re.compile(YEARS.pattern + "|" + TOOLS.pattern, re.I)
 
@@ -46,12 +46,35 @@ def _message(subject, text, html_body=None):
     return m
 
 
+COUNTRY = re.compile(r"\b(united states( of america)?|usa|us)\b", re.I)
+SHOW_FIRST = ["SQL", "Power BI", "SAP", "Python", "Tableau", "Excel"]
+
+
+def _short_place(location):
+    if re.search(r"remote|work\s+at\s+home|virtual", location, re.I):
+        return "Remote"
+    first = re.sub(r"\b\d{5}(-\d{4})?\b", "", COUNTRY.sub("", location.split(";")[0]))
+    parts = [p.strip(" -") for p in first.split(",") if p.strip(" -")]
+    # a street address says less than the city
+    if len(parts) > 1 and parts[0][0].isdigit():
+        parts = parts[1:]
+    return ", ".join(parts[:2]) or ("US" if location.strip() else "location ?")
+
+
+def _subject(company, job, text, tags):
+    years = years_required(text)
+    asked = [] if not text else ["yrs ?"] if years is None else [f"{years} yr{'' if years == 1 else 's'}"]
+    found = {m.lower(): m for m in TOOLS.findall(text)}
+    tools = [t for t in SHOW_FIRST if found.pop(t.lower(), None)] + list(found.values())
+    place = job.location or ("Remote" if re.search(r"\bremote\b", job.title, re.I) else "")
+    return " | ".join([*tags, *asked, job.title, company, _short_place(place)] + ([", ".join(tools[:3])] if tools else []))
+
+
 def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags=(), posted=None):
     # some boards send line breaks as escaped "&#xa;" text
     jd_html = re.sub(r"&(?:amp;)?#x[aA];", "<br>", jd_html or "")
     text = html_to_text(jd_html)
     salary = pay(text)
-    subject = "".join(f"[{t}] " for t in tags) + f"New role at {company}: {job.title}, {job.location or 'location not listed'}"
     rows = [("Company", company), ("Title", job.title), ("Location", job.location or "not listed"),
             ("Pay", salary), ("Tools", ", ".join({m.lower(): m for m in TOOLS.findall(text)}.values())),
             ("Fit", fit), ("First posted", posted), ("First seen", first_seen)]
@@ -71,7 +94,7 @@ def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags
             f"<p><a href='{e(job.url)}' style='display:inline-block;background:#1a73e8;color:#fff;padding:12px 28px;"
             f"border-radius:6px;text-decoration:none;font-size:18px'>Apply now</a></p>"
             f"<p style='color:#444'>{e(', '.join(flags))}</p><hr>{body}</div>")
-    m = _message(subject, plain, rich)
+    m = _message(_subject(company, job, text, tags), plain, rich)
     if key:
         # lets a star or delete in gmail be matched back to this job
         m["X-Lookout-Job"] = key

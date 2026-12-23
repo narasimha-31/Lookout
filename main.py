@@ -202,7 +202,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             flags.append("no description on this board, check sponsorship on the posting")
         tags = (["NO JD"] if not text else []) + (["CONTRACT"] if flt.contract(job.title, text) else []) + (
             ["SPONSOR-FRIENDLY"] if flt.sponsor_friendly(name, text) else []) + (
-            ["H-1B SPONSOR"] if (company.get("h1b_new") or 0) >= 5 else [])
+            ["H-1B"] if (company.get("h1b_new") or 0) >= 5 else [])
         if (company.get("h1b_new") or 0) >= 5:
             flags.append(f"sponsored {company['h1b_new']} new H-1Bs in FY2026")
         label = f"{job.company} (via {company['name']})" if job.company else company["name"]
@@ -219,7 +219,7 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             day, age = posted
             posted_line = f"{day:%b %d, %Y} ({'today' if age < 1 else f'{age} days ago'})"
             if age > 14:
-                tags = [f"POSTED {day:%b %d}".upper()] + tags
+                tags = [f"OLD {day:%b %d}".upper()] + tags
         # send before saving so a failed send is retried next run
         mail.send(mail.job_email(label, job, jd, flags, first_seen, fit=fit_line, key=f"{company['id']}:{job.id}", tags=tags,
                                  posted=posted_line))
