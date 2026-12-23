@@ -383,3 +383,10 @@ def test_company_intro_naming_europe_is_not_the_job_place():
     intro = "Sunoco LP is a leading energy infrastructure and fuel distribution master limited partnership operating across 33 countries and territories in North America, the Greater Caribbean, and Europe. " + "It moves fuel. " * 5
     assert not abroad("2 Locations", intro + "\nTexas and other US terminals", f)
     assert abroad("2 Locations", "Berlin, Europe\nWork with the US team", f)
+
+
+def test_state_code_before_a_street_is_ours():
+    for place in ("TX-DALLAS, 740 W PEACHTREE ST", "CA-WALNUT CREEK, 220 VIRGINIA AVE", "Dublin, CA", "Dublin, California",
+                  "Lebanon, PA", "North Wales, PA, United States"):
+        assert location_ok(place, F), place
+    assert not location_ok("IN-Pune", F) and not location_ok("CA-Ontario-Toronto", F)

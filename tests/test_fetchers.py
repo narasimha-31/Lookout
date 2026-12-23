@@ -763,7 +763,7 @@ def test_workday_posting_country_only_when_abroad(monkeypatch):
     assert job.location == "Buenos Aires, Argentina"
     job = Job("/b", "Associate Analyst, Real-Time Desk", "2 Locations", "")
     fetchers._workday_detail(c, job)
-    assert job.location == "2 Locations"
+    assert job.location == "Owings Mills, MD; Colorado Springs, CO"
 
 
 def test_phenom_searches_huge_boards_by_term(monkeypatch):
@@ -1144,3 +1144,33 @@ def test_posting_places_can_be_a_list():
     assert fetchers._ld_place([at("Torrance", "California", "United States"), at("", "", "Remote")]) == "Torrance, California; Remote"
     assert fetchers._ld_place(at("Noida", "UP", "IN")) == "Noida, UP"
     assert fetchers._ld_place(None) == ""
+
+
+def test_successfactors_feed_place():
+    item = lambda *p: "".join(f"<filter1>\n<label>{k}</label>\n<value>{v}</value>\n</filter1>" for k, v in p)
+    assert fetchers._sf_place(item(("Country", "United States"), ("State/Province", "Florida"), ("City", "Juno Beach"))) == "Juno Beach, Florida, United States"
+    assert fetchers._sf_place(item(("Job Posting State/Province", "New Jersey (NJ)"), ("Job Posting City", "Plainsboro"))) == "Plainsboro, New Jersey"
+    assert fetchers._sf_place(item(("City", "Lebanon"), ("State", "PA"))) == "Lebanon, PA, United States"
+    assert fetchers._sf_place(item(("Country", "India"), ("Job Location State", "Telangana"))) == "Telangana, India"
+    assert fetchers._sf_place(item(("Job Location", "San Ramon|Danville"), ("Multi-State", "x"), ("Job Function", "IT"))) == "San Ramon"
+    assert fetchers._sf_place(item(("Job Location", "Dublin")), "California") == "Dublin, California"
+    assert fetchers._sf_place("") == ""
+
+
+def test_place_in_page_tags():
+    tag = lambda **p: "".join(f'<meta itemprop="{k}" content="{v}">' for k, v in p.items())
+    assert fetchers._meta_place(tag(addressLocality="Ft.Wayne", addressRegion="IN", addressCountry="US")) == "Ft.Wayne, IN, United States"
+    assert fetchers._meta_place(tag(addressLocality="Oakville", addressRegion="ON", addressCountry="CA")) == "Oakville, ON (CA)"
+    assert fetchers._meta_place(tag(streetAddress="Curitiba, BR")) == "Curitiba (BR)"
+    assert fetchers._meta_place(tag(streetAddress="Houston, TX, US, 77056")) == "Houston, TX, United States"
+    assert fetchers._meta_place("") == ""
+
+
+def test_workday_names_the_places_behind_a_count(monkeypatch):
+    info = {"location": "Houston, TX", "additionalLocations": ["Pearland, TX"], "country": {"descriptor": "United States of America"}}
+    monkeypatch.setattr(fetchers, "http", lambda *a, **k: Resp({"jobPostingInfo": info}))
+    monkeypatch.setattr(fetchers, "_workday_base", lambda c: ("", ""))
+    for listed, want in (("2 Locations", "Houston, TX; Pearland, TX"), ("Houston Office", "Houston Office")):
+        job = Job("/x", "GIS Analyst", listed, "u")
+        fetchers._workday_detail({}, job)
+        assert job.location == want

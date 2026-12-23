@@ -154,7 +154,12 @@ def _us_marked(place, f):
 TWIN_CODES = {"IN", "CA", "DE", "AR", "CO", "MA", "PA", "ID", "IL", "GA", "SC", "AL", "MD", "ME", "MN", "MT", "NE", "SD", "VA"}
 
 
+US_TOWNS = re.compile(r"\s*(dublin, ca|lebanon, (pa|in)|north wales, pa)\b", re.I)
+
+
 def _place_ok(place, f):
+    if US_TOWNS.match(place):
+        return True
     # territories often say "United States" too
     if TERRITORIES.search(place):
         return False
@@ -165,7 +170,9 @@ def _place_ok(place, f):
     m = re.match(r"\s*([A-Z]{2})( - |-)\S", place)
     if m:
         # "TX - San Angelo" is a state, "IN - Bengaluru, India" is not Indiana
-        state = m.group(2) == " - " and m.group(1) in f["locations_allowed"] and not _matches(f["locations_blocked"], place)
+        # and "IN-INDIANAPOLIS, 220 VIRGINIA AVE" with a street is
+        sure = m.group(2) == " - " or m.group(1) not in TWIN_CODES or re.search(r",\s*\d+ ", place)
+        state = sure and m.group(1) in f["locations_allowed"] and not _matches(f["locations_blocked"], place)
         return m.group(1) == "US" or state
     # "King Abdullah Economic City, 02": us states are letters, never numbered regions
     if re.search(r",\s*\d{1,3}\s*$", place):

@@ -137,9 +137,11 @@ def _workday_detail(c, job):
     info = data.get("jobPostingInfo") or {}
     # the list often says "2 Locations" or nothing; the posting names the country
     country = (info.get("country") or {}).get("descriptor") or ""
+    places = "; ".join(p for p in [info.get("location") or ""] + (info.get("additionalLocations") or []) if p)
     if country and country != "United States of America":
-        places = [info.get("location") or ""] + (info.get("additionalLocations") or [])
-        job.location = "; ".join(p for p in places if p) + f", {country}"
+        job.location = f"{places}, {country}"
+    elif places and re.fullmatch(r"(\d+ Locations)?", job.location.strip()):
+        job.location = places
     return info.get("jobDescription") or ""
 
 
@@ -492,8 +494,27 @@ def _phenom_detail(c, job):
     return (((data.get("jobDetail") or {}).get("data") or {}).get("job") or {}).get("description") or ""
 
 
+def _sf_place(item, home=None):
+    found = {}
+    for label, value in re.findall(r"<label>([^<]*)</label>\s*<value>([^<]*)</value>", item):
+        kind = (re.search(r"\b(city|state|province|country)\b", label, re.I) or re.search(r"\b(location|island)\b", label, re.I))
+        # "New Jersey (NJ)", "Houston, Texas (USA)" and "SAN RAMON|DANVILLE"
+        value = re.sub(r"\s*\([A-Z]{2,3}\)", "", html.unescape(html.unescape(value))).split("|")[0].strip()
+        if kind and value and not re.search(r"multi-?state", label, re.I):
+            kind = {"province": "state", "location": "city", "island": "city"}.get(kind[1].lower(), kind[1].lower())
+            found.setdefault(kind, value)
+    # pg&e lists only the town, and "Dublin" is the one in california
+    if home and list(found) == ["city"]:
+        found["state"] = home
+    country, state = found.pop("country", ""), found.get("state", "")
+    if not country and STATE_END.search("-" + state):
+        country = "United States"
+    parts = [p.strip() for v in (found.get("city"), state, country) if v for p in v.split(",")]
+    return ", ".join(dict.fromkeys(parts))
+
+
 def _sfxml_list(c):
-    # older successfactors sites list every job as xml, without locations
+    # older successfactors sites list every job as xml, some with the place in labelled fields
     host, company = c["board"].split("/", 1)
     feed = http("GET", f"https://{host}/career", params={
         "company": company, "career_ns": "job_listing_summary", "resultType": "XML"}).text
@@ -501,7 +522,7 @@ def _sfxml_list(c):
     for item in re.findall(r"<Job>(.*?)</Job>", feed, re.S):
         get = lambda tag: (re.search(rf"<{tag}>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</{tag}>", item, re.S) or [None, ""])[1].strip()
         rid = get("ReqId")
-        jobs.append(Job(rid, html.unescape(get("JobTitle")), "",
+        jobs.append(Job(rid, html.unescape(get("JobTitle")), _sf_place(item, (c.get("overrides") or {}).get("home_state")),
                         f"https://{host}/career?company={company}&career_job_req_id={rid}&career_ns=job_listing",
                         {"description": get("Job-Description")}))
     return jobs
@@ -615,6 +636,20 @@ def _ld_place(found):
     return "; ".join(dict.fromkeys(x for x in places if x))
 
 
+def _meta_place(page):
+    get = lambda k: html.unescape((re.search(rf'itemprop="{k}" content="([^"]*)"', page) or ["", ""])[1]).strip()
+    city, region, country = get("addressLocality"), get("addressRegion"), get("addressCountry")
+    if not (city or region or country):
+        # "Curitiba, BR" or "Houston, TX, US, 77056"
+        parts = [p.strip() for p in get("streetAddress").split(",") if re.search(r"[a-z]", p, re.I)]
+        country = parts.pop() if len(parts) > 1 and re.fullmatch(r"[A-Z]{2}", parts[-1]) and not STATE_END.search("-" + parts[-1]) else ""
+        city, region = ", ".join(parts), ""
+    place = ", ".join(x for x in (city, region) if x)
+    if country.upper() in ("US", "USA", "UNITED STATES"):
+        return f"{place}, United States".strip(", ")
+    return f"{place} ({country})".strip() if len(country) == 2 else ", ".join(x for x in (place, country) if x)
+
+
 def _sitemap_detail(c, job, headers=None, params=None):
     page = http("GET", job.url, headers=headers or {"Accept": "text/html"}, params=params).text
     for block in re.findall(r"<script[^>]*application/ld(?:\+|&#x2B;|&#43;)json[^>]*>(.*?)</script>", page, re.S):
@@ -663,8 +698,7 @@ def _sitemap_detail(c, job, headers=None, params=None):
     # successfactors career sites only have it in the page, with the place in labelled fields after the description
     fields = re.findall(r'joblayouttoken-label"[^>]*>\s*([^<]*?):?\s*</span>\s*<span[^>]*>\s*([^<]*?)\s*</span>', page)
     place = [html.unescape(v) for k, v in fields if re.search(r"city|state|country|location", k, re.I) and re.search(r"[a-z]", v, re.I)]
-    if place:
-        job.location = ", ".join(dict.fromkeys(place))
+    job.location = ", ".join(dict.fromkeys(place)) or _meta_place(page) or job.location
     found = re.search(r'class="jobdescription"[^>]*>|itemprop="description"[^>]*>', page)
     column = page.find('class="jobColumnOne"')
     if not found and column > 0:
