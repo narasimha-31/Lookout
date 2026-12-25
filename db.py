@@ -172,6 +172,13 @@ def pause(company_id, note):
          json={"active": False, "note": note})
 
 
+def set_waiting(company, jobs):
+    """Remembers jobs whose text could not be read yet, id to when that started."""
+    keep = {k: v for k, v in (company.get("overrides") or {}).items() if k != "waiting"}
+    http("PATCH", _url("companies"), headers=_headers("return=minimal"), params={"id": f"eq.{company['id']}"},
+         json={"overrides": {**keep, **({"waiting": jobs} if jobs else {})}})
+
+
 def last_id_before(when):
     # first_seen_at has no index, walking back from the newest id stops after a day of rows
     rows = http("GET", _url("seen_jobs"), headers=_headers(), params={

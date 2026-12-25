@@ -476,3 +476,13 @@ def test_contract_titles_are_judged_by_the_posting():
     assert contract_work("Contract Specialist", "Requirements\n- Strong writing")
     assert contract_work("Data Analyst (Contract)", "Requirements\n- Experience with contract management") is None
     assert employer_title_drop("Acme", "Contract Analyst") is None
+
+
+def test_data_titles_pass_without_a_named_tool():
+    from filters import jd_drop
+    text = "Requirements\n- Ability to do analysis on large Excel reports\n- Data governance"
+    for title in ("Data Management Analyst", "Data Analyst Entry Level", "SAP Data Quality Analyst"):
+        assert jd_drop(title, "Charlotte, NC", text) is None, title
+    for title in ("Data Entry Analyst", "Data Annotation Analyst", "Itsm Analyst", "Research Data Coordinator"):
+        assert jd_drop(title, "Charlotte, NC", text) == "no technical skill", title
+    assert employer_title_drop("Acme", "eDiscovery Data Analyst")

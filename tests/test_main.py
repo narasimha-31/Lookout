@@ -281,7 +281,9 @@ def test_weekly_audit_keeps_companies_with_few_hits(world, monkeypatch):
     assert paused == [] and world["sent"] == ["Lookout weekly: 0 paused"]
 
 
-def test_unreadable_posting_is_sent_with_its_link(world, monkeypatch):
+def test_unreadable_posting_waits_an_hour_then_goes_with_its_link(world, monkeypatch):
+    held = []
+    monkeypatch.setattr(main.db, "set_waiting", lambda c, jobs: held.append(jobs))
     world["jobs"] = [job(1), job(2)]
     real = main.fetchers.fetch_detail
     tries = []
@@ -291,7 +293,13 @@ def test_unreadable_posting_is_sent_with_its_link(world, monkeypatch):
             raise OSError("404")
         return real(c, j)
     monkeypatch.setattr(main.fetchers, "fetch_detail", flaky)
-    assert main.check(company(), F)[0] == 2 and len(tries) == 2
+    sent, _, mark = main.check(company(), F)
+    assert sent == 1 and len(tries) == 2 and mark is None and list(held[-1]) == ["1"]
+    # not stored, so the next run sees it as new
+    assert "1" not in {r["external_job_id"] for r in world["saved"]}
+    old = (main.datetime.now(main.timezone.utc) - main.timedelta(hours=2)).isoformat()
+    sent, _, mark = main.check({**company(), "overrides": {"waiting": {"1": old}}}, F)
+    assert sent == 1 and mark and held[-1] == {} and world["sent"][-1].startswith("NO JD")
 
 
 def test_senior_titles_need_a_low_years_ask(world):

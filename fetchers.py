@@ -323,6 +323,8 @@ def _consider_list(c):
 
 def from_apply_link(url):
     # vc boards link to the startup's own board; read the description there when we can
+    # waystar puts its own address over its workday board
+    url = url.replace("careers.waystar.com/", "waystar.wd1.myworkdayjobs.com/")
     try:
         m = re.match(r"https?://([a-z0-9-]+)\.(wd\d+)\.myworkdayjobs\.com/(?:[a-z]{2}-[A-Z]{2}/)?([^/]+)(/job/[^?#]+)", url)
         if m:
@@ -342,14 +344,25 @@ def from_apply_link(url):
             return _lever_detail({}, Job(m[2], "", "", url, p))
         m = re.search(r"jobs\.ashbyhq\.com/([\w.-]+)/([0-9a-f-]{36})", url)
         if m:
+            # the page also has unlisted jobs
+            found = _sitemap_detail({}, Job("", "", "", url))
+            if found:
+                return found
             jobs = http("GET", f"https://api.ashbyhq.com/posting-api/job-board/{m[1]}").json().get("jobs") or []
             return next((j.get("descriptionHtml") or "" for j in jobs if j.get("id") == m[2]), "")
+        m = re.search(r"https?://([\w.-]+\.oraclecloud\.com)/hcmUI/CandidateExperience/\w+/sites/([\w-]+)/(?:jobs/preview|jobs?)/(\d+)", url)
+        if m:
+            return _oracle_detail({"board": f"{m[1]}/{m[2]}"}, Job(m[3], "", "", url))
         m = re.search(r"ats\.rippling\.com/([\w-]+)/jobs/([0-9a-f-]{36})", url)
         if m:
             return _rippling_detail({"board": m[1]}, Job(m[2], "", "", url))
         # job sites that need a login are left alone
         if not re.search(r"linkedin\.com|indeed\.com|glassdoor\.com", url):
             return _sitemap_detail({}, Job("", "", "", url))
+    except requests.RequestException as e:
+        # a closed or locked posting stays blank, anything else is worth another try
+        if getattr(e.response, "status_code", None) not in (401, 404, 410):
+            raise
     except Exception:
         pass
     return ""
@@ -358,7 +371,7 @@ def from_apply_link(url):
 def _consider_detail(c, job):
     # consider has no description; follow the apply link when it is a board we can read
     years = job.raw.get("minYearsExp")
-    found = from_apply_link(job.url)
+    found = from_apply_link(job.url) if job.url.startswith("http") else ""
     return found or (f"<p>Minimum {years} years of experience</p>" if years else "")
 
 
@@ -680,7 +693,8 @@ def _sitemap_detail(c, job, headers=None, params=None):
     page = http("GET", job.url, headers=headers or {"Accept": "text/html"}, params=params).text
     for block in re.findall(r"<script[^>]*application/ld(?:\+|&#x2B;|&#43;)json[^>]*>(.*?)</script>", page, re.S):
         try:
-            data = json.loads(block)
+            # some sites leave raw line breaks inside the text
+            data = json.loads(block, strict=False)
         except ValueError:
             continue
         for item in data.get("@graph", [data]) if isinstance(data, dict) else data:
@@ -693,6 +707,11 @@ def _sitemap_detail(c, job, headers=None, params=None):
                     job.location = plain[1]
                 desc = html.unescape(item.get("description") or "")
                 return desc and _ld_pay(item) + desc
+    # comeet keeps the posting in a script
+    at = page.find("POSITION_DATA = {", page.find("COMPANY_POSITIONS_DATA ="))
+    if "comeet" in job.url and at > 0:
+        data, _ = json.JSONDecoder(strict=False).raw_decode(page[at + len("POSITION_DATA = "):])
+        return "".join(f"<h3>{d.get('name')}</h3>{d.get('value') or ''}" for d in (data.get("custom_fields") or {}).get("details") or [])
     # phenom sites like teksystems keep the posting in page data
     if "phApp.ddo" in page:
         found = ((_phenom_data(page).get("jobDetail") or {}).get("data") or {}).get("job") or {}

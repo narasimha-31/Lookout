@@ -527,7 +527,7 @@ EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
                         r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|regulatory|compliance|cloud engineer|software"
-                        r"|legal|paralegal|litigation|counsel|attorney|finance|financial|accounts (?:payable|receivable))\b", re.I)
+                        r"|legal|paralegal|litigation|e-?discovery|counsel|attorney|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
 MEDICAL_TITLE = re.compile(
@@ -656,6 +656,12 @@ def contract_work(title, text):
     return None if any(DATA_TOOLS.search(s) for s in lines) else "contracts work with no data skills"
 
 
+# a real data title often names no tool, only excel or the work itself
+CORE_DATA_TITLE = re.compile(r"^(?!.*\b(annotation|collection|entry (analyst|specialist|clerk)|processing|partnerships?|coordinator|registrar|oncology|intern)\b)"
+                             r".*(\bdata\b[^,]*\b(analyst|engineer|developer|specialist|steward)\b|\bbusiness intelligence\b|\bbi (analyst|developer|engineer)\b"
+                             r"|\b(reporting|analytics) (analyst|engineer|developer|specialist)\b)", re.I)
+DATA_WORK = re.compile(r"\bexcel\b|\bsap\b|data (governance|quality|management|analysis|analytics|model\w*|warehouse|visualization|pipelines?|migration|profiling)"
+                       r"|dashboards?|large data ?sets", re.I)
 TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|(?-i:Spark)|etl|alteryx"
                            r"|qlik|bigquery|redshift|pandas|sas|stata|matlab|vba|javascript|java|c\+\+|c#|scala|arcgis|gis"
                            r"|visualization tools?|data visualization)\b", re.I)
@@ -692,7 +698,7 @@ def jd_drop(title, location, text):
     if medical and not HEALTH_DATA.search(title):
         return "medical work: " + ", ".join(medical[:4])
     # a preferred sql still marks a technical job, excel or sap alone never does
-    if not (TECH_REQUIRED.search(text) or R_TOOL.search(text)):
+    if not (TECH_REQUIRED.search(text) or R_TOOL.search(text)) and not (CORE_DATA_TITLE.search(title) and DATA_WORK.search(text)):
         return "no technical skill"
     for x in _sentences(text):
         if NO_SPONSOR.search(x):

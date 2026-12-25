@@ -44,6 +44,7 @@ def _row(company, job, emailed=False, repost=False, description=None, score=None
 
 
 VC = ("consider", "getro")
+WAIT = timedelta(hours=1)
 # vc boards share startups, one posting shows up on several; ids sent this run, the database covers earlier runs
 VC_SENT, VC_LOCK = set(), Lock()
 # one employer can list the same posting on two boards, same title and number in the link
@@ -155,7 +156,8 @@ def check(company, f, before=None, model=None, save=None, deep=False):
     if skipped or others:
         save([_row(company, j, reason="location") for j in skipped] + [_row(company, j) for j in others])
 
-    sent = 0
+    sent, waiting = 0, (company.get("overrides") or {}).get("waiting") or {}
+    held = {}
     skipped_ids = {j.id for j in skipped}
     for job in (j for j in new if j.id not in skipped_ids):
         name = job.company or company["name"]
@@ -168,6 +170,13 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             save([_row(company, job, reason=why)])
             continue
         jd = _detail(company, job)
+        if jd is None:
+            # most of these load a few runs later, after an hour it is sent with only its link
+            since = waiting.get(job.id) or datetime.now(timezone.utc).isoformat()
+            if datetime.fromisoformat(since) > datetime.now(timezone.utc) - WAIT:
+                held[job.id] = since
+                continue
+            jd = ""
         text = flt.html_to_text(jd)
         years = flt.years_required(text)
         why = _why(company, job, text, years, f)
@@ -226,7 +235,10 @@ def check(company, f, before=None, model=None, save=None, deep=False):
                                  posted=posted_line))
         db.save_jobs([_row(company, job, emailed=True, repost=repost, description=text[:fit.TEXT_CHARS], score=score)])
         sent += 1
-    return sent, listed, fingerprint
+    if held != waiting:
+        db.set_waiting(company, held)
+    # no fingerprint, so an unchanged list is still read again for the held jobs
+    return sent, listed, None if held else fingerprint
 
 
 def _posted(job):
@@ -242,13 +254,13 @@ def _posted(job):
 
 
 def _detail(company, job):
-    # a posting that can't be read is sent with its link instead of dropped
+    """The posting's html, "" when the page has none, None when it could not be reached."""
     for _ in range(2):
         try:
             return fetchers.fetch_detail(company, job)
         except Exception:
             pass
-    return ""
+    return None
 
 
 @lru_cache(maxsize=1)

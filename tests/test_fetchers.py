@@ -1196,3 +1196,21 @@ def test_dead_site_is_not_retried(monkeypatch):
     with pytest.raises(fetchers.requests.ConnectTimeout):
         fetchers.http("GET", "https://x")
     assert calls == [(10, 20)]
+
+
+def test_apply_link_failures_are_tried_again_but_closed_jobs_are_not(monkeypatch):
+    import pytest
+    import requests
+
+    def answer(status):
+        def http(*a, **kw):
+            r = requests.Response()
+            r.status_code = status
+            raise requests.HTTPError(response=r)
+        return http
+    url = "https://acme.wd1.myworkdayjobs.com/Ext/job/Austin/Data-Analyst_R1"
+    monkeypatch.setattr(fetchers, "http", answer(404))
+    assert fetchers.from_apply_link(url) == ""
+    monkeypatch.setattr(fetchers, "http", answer(429))
+    with pytest.raises(requests.HTTPError):
+        fetchers.from_apply_link(url)
