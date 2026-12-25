@@ -527,8 +527,6 @@ EARLY = re.compile(r"new grad|university|early career|entry[- ]level|\bassociate
 # internships are judged on their description, see student_only
 TITLE_DROP = re.compile(r"\b(lead|principal|staff|manager|director|head of|financial analyst|finance analyst|fp&a|accountant"
                         r"|accounting|credit|treasury|tax|auditor|sourcing|affairs|regulatory|compliance|cloud engineer|software"
-                        # contract review work, "Data Analyst (Contract)" is only the job type
-                        r"|contracts|contract (?=analyst|specialist|associate|coordinator|administrat|management|variance|operations|services|negotiat)"
                         r"|legal|paralegal|litigation|counsel|attorney|finance|financial|accounts (?:payable|receivable))\b", re.I)
 
 
@@ -639,6 +637,23 @@ def employer_title_drop(company, title):
     words = [w for w in TITLE_DROP.findall(title)
              if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a|finance|financial", w) and DATA_TITLE.search(title))]
     return f"title word: {words[0]}" if words else None
+
+
+# "Data Analyst (Contract)" is only the job type, these handle contracts
+CONTRACTS_JOB = re.compile(r"\bcontracts\b|\bcontract (?=analyst|specialist|associate|coordinator|administrat|management|variance|operations|services|negotiat)", re.I)
+CONTRACT_EXP = re.compile(r"\bcontracts?\b[^.\n]{0,15}\b(management|administration|review|negotiat\w+|drafting|law|compliance|lifecycle|analysis|terms|language|experience)\b"
+                          r"|\b(review|negotiat|draft|administer|interpret|manag|analyz)\w*\b[^.\n]{0,30}\bcontracts?\b", re.I)
+
+
+def contract_work(title, text):
+    """Why a contracts title is not data work, or None."""
+    if not CONTRACTS_JOB.search(title):
+        return None
+    lines = [s for line in _required_lines(text) for s in _sentences(line) if not SOFT.search(s)]
+    for s in lines:
+        if CONTRACT_EXP.search(s) and re.search(r"experience|knowledge|years|background|understanding|familiar", s, re.I):
+            return f"contracts experience: {s[:120]}"
+    return None if any(DATA_TOOLS.search(s) for s in lines) else "contracts work with no data skills"
 
 
 TECH_REQUIRED = re.compile(r"\b(sql|python|power bi|tableau|looker|snowflake|databricks|dbt|aws|azure|gcp|google cloud|(?-i:Spark)|etl|alteryx"

@@ -468,9 +468,11 @@ def test_legal_titles_are_dropped():
     assert not employer_title_drop("Acme", "Data Analyst (Contract)")
 
 
-def test_contract_review_titles_are_dropped():
-    for title in ("Contract Analyst", "Senior Contract Analyst", "Contract Specialist II - Supply Chain", "Contract Administration & Data Analytics Analyst",
-                  "Supply Chain Contracts Specialist", "Senior Analyst, Contract Operations"):
-        assert employer_title_drop("Acme", title), title
-    for title in ("Data Analyst (Contract)", "Contract Data Analyst", "Senior Marketing Analyst / Contract / Remote", "Data Engineer - Contract"):
-        assert employer_title_drop("Acme", title) is None, title
+def test_contract_titles_are_judged_by_the_posting():
+    from filters import contract_work
+    data = "Requirements\n- 2 years of experience with SQL and Power BI"
+    assert contract_work("Contract Analyst", data) is None
+    assert contract_work("Contract Analyst", data + "\n- Experience reviewing and negotiating contracts")
+    assert contract_work("Contract Specialist", "Requirements\n- Strong writing")
+    assert contract_work("Data Analyst (Contract)", "Requirements\n- Experience with contract management") is None
+    assert employer_title_drop("Acme", "Contract Analyst") is None
