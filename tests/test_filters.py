@@ -453,3 +453,10 @@ def test_years_seen_in_real_postings(text, years):
 def test_years_only_preferred():
     text = "Requirements\n- SQL\nPreferred Qualifications:\n- 5+ years of experience in analytics"
     assert (years_required(text), years_preferred(text)) == (None, 5)
+
+
+def test_itar_line_naming_protected_individuals_is_a_bar():
+    s = ("To conform to International Traffic in Arms Regulations (ITAR), you must be a US citizen, lawful permanent resident of the US "
+         "(ie, current Green Card holder), or protected individual as defined by 8 USC.")
+    assert dealbreakers(s, F)
+    assert not dealbreakers("All applicants are considered without regard to citizenship or protected veteran status.", F)

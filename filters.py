@@ -265,7 +265,9 @@ def _sentences(text):
 def dealbreakers(text, f):
     phrases = [p.lower() for p in f["dealbreakers"]]
     for s in _sentences(text):
-        if BOILERPLATE.search(s):
+        # "citizen, green card holder or protected individual" under itar is a bar, not an equal opportunity note
+        itar = re.search(r"\bITAR\b|traffic in arms|export (control|regulation)", s, re.I) and re.search(r"\bmust be\b", s, re.I)
+        if BOILERPLATE.search(s) and not itar:
             continue
         # the agency's name is not a citizenship rule
         s = re.sub(r"citizenship (and|&) immigration services?", "USCIS", s, flags=re.I)
