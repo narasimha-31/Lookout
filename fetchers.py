@@ -631,8 +631,8 @@ def _sitemap_list(c):
         state = place and STATE_END.search("-" + place[1])
         if state:
             title = title[:place.start()]
-        # a six digit postal code, like "Cochin-KL-682042", is never a us job
-        elif (c.get("overrides") or {}).get("us_only") or re.search(r"-\d{6}$", title):
+        # a six digit postal code, like "Cochin-KL-682042", is never a us job; christus ends lowercase slugs with a job number
+        elif (c.get("overrides") or {}).get("us_only") or title != title.lower() and re.search(r"-\d{6}$", title):
             continue
         jobs.append(Job(url, title.replace("-", " ").replace("_", " ").strip(), f"{place[1].upper()}, United States" if state else "", url))
     return jobs

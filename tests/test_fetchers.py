@@ -1230,3 +1230,10 @@ def test_sitemap_titles_skip_posting_codes(monkeypatch):
 def test_province_means_canada():
     place = {"address": {"addressLocality": "Saint-Laurent", "addressRegion": "QC", "addressCountry": "CA"}}
     assert fetchers._ld_place(place) == "Saint-Laurent, QC, Canada"
+
+
+def test_sitemap_keeps_lowercase_job_numbers(monkeypatch):
+    page = "<url><loc>https://x.com/opportunity/data-analyst-ii-349076</loc></url>"
+    monkeypatch.setattr(fetchers, "http", lambda *a, **k: type("R", (), {"text": page}))
+    c = {"platform": "sitemap", "board": "x.com/s.xml", "overrides": {"job_path": "/opportunity/"}}
+    assert len(fetchers.fetch_list(c)) == 1
