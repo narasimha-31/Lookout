@@ -1,4 +1,6 @@
-from filters import (employer_title_drop, software_required, abroad, dealbreakers, html_to_text, location_ok, years_required, pay, pay_line, pay_floor, skills_ok, student_only,
+import pytest
+
+from filters import (employer_title_drop, software_required, abroad, dealbreakers, html_to_text, location_ok, years_preferred, years_required, pay, pay_line, pay_floor, skills_ok, student_only,
                      title_maybe, title_ok, title_wide)
 
 F = {
@@ -418,3 +420,36 @@ def test_months_of_experience_count_as_years():
     assert years_required("Duration: 24 Months\nRequirements\n- 1 year of experience with SQL") == 1
     assert years_required("Requirements\n- 12-24 months contract, SQL experience") is None
     assert years_required("Requirements\n- 6–12 months of related experience with SQL") is None
+
+
+@pytest.mark.parametrize("text, years", [
+    ("- 5+ years of data engineering experience modernizing legacy database systems", 5),
+    ("- 6+ years of experience with cross-functional leadership", 6),
+    ("- Bachelor’s Degree in Computer Science preferred, and a minimum of three (3) + years’ experience in business systems analysis", 3),
+    ("- 5 or more years of hands-on GA4 implementation", 5),
+    ("Experience Required: 8-10", 8),
+    ("810 years of overall experience in data engineering", 8),
+    ("Preferred Qualifications:\nMinimum 4 years of hands-on Snowflake implementation experience.", 4),
+    ("The preferred qualifications are a bonus, not a requirement.\n- 6+ years of strategy experience", 6),
+    ("Preferred Qualifications:\n- 6+ years of strategy experience", None),
+    ("For 12 years our legacy has been experience and care", None),
+    ("- Three to five (3-5) years of experience in accounting", 3),
+    ("- One or more (1+) years of professional experience", 1),
+    ("- 5-years of relevant position experience", 5),
+    ("equivalent experience.5+ years' administrative experience", 5),
+    ("- 2+ years of data analytics experience serving clinics", 2),
+    ("Preferred: Master's Degree\nRequired: 5 years Experience with managed care", 5),
+    ("- Minimum of zero to two (0 - 2) years of related experience", 0),
+    ("- 0-2 years of experience", 0),
+    ("Bachelor's degree (4-year) or work experience", None),
+    ("4-year degree or equivalent experience", None),
+    ("We are a leader with 10 years of experience", None),
+    ("Bachelor's degree and 5+ years of experience preferred", None),
+])
+def test_years_seen_in_real_postings(text, years):
+    assert years_required(text) == years
+
+
+def test_years_only_preferred():
+    text = "Requirements\n- SQL\nPreferred Qualifications:\n- 5+ years of experience in analytics"
+    assert (years_required(text), years_preferred(text)) == (None, 5)

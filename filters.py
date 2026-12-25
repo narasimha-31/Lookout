@@ -1,11 +1,13 @@
 import html
 import re
 
-NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+NUMBER_WORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
                 "nine": 9, "ten": 10}
-YEARS = re.compile(r"(?<![\d.])(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\]?\s*(?:\(\d{1,2}\)\s*)?"
+YEARS = re.compile(r"(?<!\d)(?<!\d\.)(\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\]?\s*(?:\(\d{1,2}\)\s*\+?\s*)?"
                    r"(?:(?:-|–|to)\s*(?:\d{1,2}|" + "|".join(NUMBER_WORDS) + r")\s*\+?\s*)?"
-                   r"(?:(?:or more|or greater|plus)\s+)?(?:(?:years?|yrs?)\b|(?=\s+of\s+experience))", re.I)
+                   r"(?:(?:or more|or greater|plus)\s+)?(?:\(\d{1,2}[^)\n]{0,8}\)\s*)?"
+                   # "5-years of experience", not "4-year degree"
+                   r"(?:-(?=years?\s+(?:of\s+)?(?:relevant|minimum|experience|work|professional)))?(?:(?:years?|yrs?)\b|(?=\s+of\s+experience))", re.I)
 # "$115, 000" shows up with a stray space after the comma
 NUM = r"(?:\d{1,3}(?:,\s?\d{3})+|\d+)(?:\.\d+)?"
 UNIT = r"(?:(?:/|\bper\b|\ban?\b)\s*(?P<{0}>hr|hour|h|year|yr|annum|week|wk|month|day)s?\b|\b(?P<{0}x>hourly|annually|annual|yearly|weekly|monthly)\b)"
@@ -309,7 +311,7 @@ PREFERRED = re.compile(r"(preferred|desired) (qualifications?|skills|experience|
                        r"|bonus points|preferred:", re.I)
 HEADING = re.compile(r"(additional requirements|required|basic|minimum|must[- ]haves?|qualifications|requirements|what you|who you|about you"
                      r"|your experience|experience|skills|education|responsibilities)\b", re.I)
-HISTORY = re.compile(r"award|winn|history|founded|\bserv(e|es|ed|ing)\b|been in business|in business for|leader|anniversar|legacy|celebrat"
+HISTORY = re.compile(r"award|winn|history|founded|\bserv(e|es|ed|ing)\b|been in business|in business for|\bleaders?\b|anniversar|\b(our|a) legacy|celebrat"
                      r"|\bour \d|\bwe('ve| have)\b|company has", re.I)
 GENERAL = re.compile(r"\s*(of\s+)?((professional|relevant|related|work|working|industry|progressive|full[- ]time|total"
                      r"|overall|prior|previous|practical|hands[- ]on|post[- ]graduate)\s+)*(experience|exp)\b"
@@ -319,20 +321,27 @@ GENERAL = re.compile(r"\s*(of\s+)?((professional|relevant|related|work|working|i
 DEGREES = re.compile(r"bachelor|master|degree|\bBS\b|\bMS\b|equivalent", re.I)
 
 
-def _required_lines(text):
+def _split_lines(text):
     # headings glued to the line before, like "teamsPreferred Qualifications:"
     text = re.sub("additional requirements|" + PREFERRED.pattern, lambda m: "\n" + m.group(0), text.replace("’", "'"), flags=re.I)
-    keep, preferred = [], False
+    keep, wished, preferred = [], [], False
     for line in text.splitlines():
         s = line.strip(" -*•\t")
-        if PREFERRED.match(s):
+        m = PREFERRED.match(s)
+        # "the preferred qualifications are a bonus" is a sentence, not a heading
+        if m and not re.match(r"\s+(are|is) ", s[m.end():]):
             preferred = True
         else:
             if len(s) < 60 and HEADING.match(s):
                 preferred = False
-            if not preferred:
-                keep.append(s)
-    return keep
+            # staffing posts put "minimum 4 years" under preferred
+            must = re.match(r"minimum\b.{0,12}\byears?\b|required\s*:", s, re.I) or re.search(r"(?<!not )\brequired\W*$", s, re.I)
+            (wished if preferred and not must else keep).append(s)
+    return keep, wished
+
+
+def _required_lines(text):
+    return _split_lines(text)[0]
 
 
 # a stem opt job has to use the cs degree, so finance-only or other non-cs degrees and finance work are out
@@ -378,30 +387,46 @@ def not_cs(text, title=""):
 MONTHS = re.compile(r"(?<!\d)(?<!\d[–—-])(?<!\d [–—-] )(?<!to )(\d{2,3})\+?\s*months?\b(?=[^.\n]{0,120}\b(?:experience|proficiency|understanding|hands-on)\b)(?![^.\n]{0,40}\b(?:contract|duration|assignment|probation|extension)\b)", re.I)
 
 
-def months_to_years(text):
+def _plain_years(text):
+    text = html.unescape(text)
+    text = re.sub(r"(experience required\s*:\s*\d{1,2}(?:\s*[-–]\s*\d{1,2})?\+?)(?=\s*(?:\n|$))", r"\1 years", text, flags=re.I)
+    # "8–10 years" that lost its dash on the board
+    text = re.sub(r"(?<![\d.,$])(?:([5-9])(?=1[0-2]\s+years of)|(1[0-2])(?=1[2-5]\s+years of))", r"\1\2-", text)
     return MONTHS.sub(lambda m: f"{int(m[1]) // 12} years" if int(m[1]) >= 12 else m[0], text)
 
 
+# "5+ years of experience serving hospitals" opens an ask, not company history
+ASK = re.compile(r"(at least|minimum( of)?|requires?)?\s*\d{1,2}\s*(\+|(-|–|to)\s*\d{1,2}\+?)\s*(years?|yrs?)\b", re.I)
+
+
 def years_required(text):
-    text = months_to_years(text)
+    return _years(_required_lines(_plain_years(text)))
+
+
+def years_preferred(text):
+    """Years listed only as a wish, or None."""
+    return _years(_split_lines(_plain_years(text))[1])
+
+
+def _years(lines):
     # every required line has to be met, so the biggest counts; "or" lines are other ways in
     groups, joined = [], False
-    for line in _required_lines(text):
+    for line in lines:
         vals = []
         for s in _sentences(line):
             # "Bachelor's Degree = 4 years" turns a degree into years, it is not a bar
-            if HISTORY.search(s) or re.search(r"degree\s*=\s*\d", s, re.I):
+            if (HISTORY.search(s) and not ASK.match(s)) or re.search(r"degree\s*=\s*\d", s, re.I):
                 continue
             found = []
             for m in YEARS.finditer(s):
                 # "8+ years in consulting" or "5 years working" count without the word experience
-                work = "+" in m.group(0) or re.match(r"\s+(or more\s+)?(working|in|as)\b", s[m.end():], re.I)
+                work = "+" in m.group(0) or "or more" in m.group(0).lower() or re.match(r"\s+(or more\s+)?(working|in|as|of hands-on)\b", s[m.end():], re.I)
                 if "experience" not in s.lower() and not work:
                     continue
                 # "5 years preferred" is a wish, not a bar
                 if re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
                     continue
-                nums = [NUMBER_WORDS.get(x.lower()) or int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
+                nums = [NUMBER_WORDS[x.lower()] if x.lower() in NUMBER_WORDS else int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
                 # the low end of a range is the bar, "3-5 years" takes three
                 # bigger numbers are company history, like "over 30 years of experience"
                 if nums[0] <= 15:

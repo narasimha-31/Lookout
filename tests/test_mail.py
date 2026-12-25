@@ -160,3 +160,13 @@ def test_pay_row_says_the_unit(monkeypatch):
     monkeypatch.setenv("ALERT_TO", "a@b.c")
     m = mail.job_email("Acme", Job("1", "Data Analyst", "Chicago, IL", "https://x/1"), "<p>Contract - $37.00-$47.00 Per Hr</p>", [], "Dec 23")
     assert "Pay: $37.00-$47.00 an hour" in m.get_body(("plain",)).get_content()
+
+
+def test_preferred_years_are_named_as_preferred(monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "me@example.com")
+    monkeypatch.setenv("ALERT_TO", "me@example.com")
+    job = Job("1", "Data Analyst", "Houston, TX", "u")
+    text = "Requirements\n- SQL\nPreferred Qualifications:\n- 5+ years of experience in analytics"
+    assert mail._subject("Acme", job, text, []).startswith("5 yrs preferred | Data Analyst")
+    msg = mail.job_email("Acme", job, "<p>" + text.replace("\n", "</p><p>") + "</p>", [], "Dec 24")
+    assert "none required, 5 preferred" in msg.get_body(("plain",)).get_content()

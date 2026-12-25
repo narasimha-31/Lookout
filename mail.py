@@ -7,7 +7,7 @@ import re
 import smtplib
 from email.message import EmailMessage
 
-from filters import HISTORY, MONTHS, SOFT, TOOLS, YEARS, _sentences, html_to_text, pay_line, years_required
+from filters import HISTORY, MONTHS, SOFT, TOOLS, YEARS, _sentences, html_to_text, pay_line, years_preferred, years_required
 
 # yellow in the email. "excel in a fast team" is not the tool
 DATA_SKILLS = re.compile(TOOLS.pattern.replace("|excel|", r"|(?-i:Excel|EXCEL)|excel(?! (?:in|at|as|within)\b)|").replace("snowflake", r"snowflake(?! schema)") + r"""
@@ -205,7 +205,8 @@ def _short_place(location):
 
 def _subject(company, job, text, tags):
     years = years_required(text)
-    asked = [] if not text else ["yrs ?"] if years is None else [f"{years} yr{'' if years == 1 else 's'}"]
+    wish = years_preferred(text) if years is None else None
+    asked = [] if not text else ["yrs ?"] if years is None and not wish else [f"{years or wish or 0} yr{'' if (years or wish) == 1 else 's'}{' preferred' if wish else ''}"]
     found = {m.lower(): m for m in TOOLS.findall(text)}
     tools = [t for t in SHOW_FIRST if found.pop(t.lower(), None)] + list(found.values())
     place = job.location or ("Remote" if re.search(r"\bremote\b", job.title, re.I) else "")
@@ -220,7 +221,8 @@ def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags
     parts, auth = _sections(text)
     years = years_required(text)
     h1b = [x for x in flags if "H-1B" in x]
-    asked = "not listed" if years is None else f"{years} year{'' if years == 1 else 's'}"
+    wish = years_preferred(text) if years is None else None
+    asked = (f"none required, {wish} preferred" if wish else "not listed") if years is None else f"{years} year{'' if years == 1 else 's'}"
     rows = [("Years asked", asked),
             ("Sponsorship", "\n".join([x[0].upper() + x[1:] for x in h1b] + auth[:4]) or "not mentioned"),
             ("Location", (job.location or "not listed").replace("; ", "\n")), ("Pay", pay_line(text) or "not listed")]
