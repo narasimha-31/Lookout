@@ -30,12 +30,13 @@ def http(method, url, **kw):
     timeout = kw.pop("timeout", 20)
     for attempt in (1, 2):
         try:
-            r = (kw.get("session") or requests).request(method, url, headers=headers, timeout=timeout,
+            r = (kw.get("session") or requests).request(method, url, headers=headers, timeout=(10, timeout),
                                                        **{k: v for k, v in kw.items() if k != "session"})
             r.raise_for_status()
             return r
         except requests.RequestException as e:
-            if attempt == 2:
+            # a site that does not answer at all is tried again next run
+            if attempt == 2 or isinstance(e, requests.ConnectTimeout):
                 raise
             wait = 3
             if getattr(e.response, "status_code", None) == 429:

@@ -1,3 +1,4 @@
+import pytest
 import json
 
 import fetchers
@@ -1183,3 +1184,15 @@ def test_pay_kept_outside_the_description():
     assert fetchers._ld_pay({"baseSalary": {"currency": "CAD", "value": 5}}) == "" and fetchers._pay_line(0, 0) == "" and fetchers._pay_line("DOE", None) == ""
     job = fetchers.Job("1", "Analyst", "", "", {"descriptionHtml": "<p>Hi</p>", "compensation": {"scrapeableCompensationSalarySummary": "$80K - $95K"}})
     assert fetchers._ashby_detail({}, job) == "<p>Pay: $80K - $95K</p><p>Hi</p>"
+
+
+def test_dead_site_is_not_retried(monkeypatch):
+    calls = []
+
+    def down(*a, **k):
+        calls.append(k["timeout"])
+        raise fetchers.requests.ConnectTimeout()
+    monkeypatch.setattr(fetchers.requests, "request", down)
+    with pytest.raises(fetchers.requests.ConnectTimeout):
+        fetchers.http("GET", "https://x")
+    assert calls == [(10, 20)]
