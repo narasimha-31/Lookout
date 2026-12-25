@@ -1143,7 +1143,8 @@ def test_posting_places_can_be_a_list():
     at = lambda city, region, country: {"address": {"addressLocality": city, "addressRegion": region, "addressCountry": country}}
     assert fetchers._ld_place([at("Noida", "Uttar Pradesh", "India")]) == "Noida, Uttar Pradesh, India"
     assert fetchers._ld_place([at("Torrance", "California", "United States"), at("", "", "Remote")]) == "Torrance, California; Remote"
-    assert fetchers._ld_place(at("Noida", "UP", "IN")) == "Noida, UP"
+    assert fetchers._ld_place(at("Noida", "UP", "IN")) == "Noida, UP, India"
+    assert fetchers._ld_place(at("Gary", "IN", "IN")) == "Gary, IN"
     assert fetchers._ld_place(None) == ""
 
 
@@ -1214,3 +1215,18 @@ def test_apply_link_failures_are_tried_again_but_closed_jobs_are_not(monkeypatch
     monkeypatch.setattr(fetchers, "http", answer(429))
     with pytest.raises(requests.HTTPError):
         fetchers.from_apply_link(url)
+
+
+def test_sitemap_titles_skip_posting_codes(monkeypatch):
+    urls = ["https://x.com/data-analyst/job/P25-336093-3",
+            "https://x.com/jobs/view/Reporting-Analyst/Littleton-CO-US/" + "c4" * 28 + "/"]
+    page = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    monkeypatch.setattr(fetchers, "http", lambda *a, **k: type("R", (), {"text": page}))
+    for own, want in ((None, "data analyst"), ("/jobs/view/", "Reporting Analyst")):
+        c = {"platform": "sitemap", "board": "x.com/sitemap.xml", "overrides": {"job_path": own} if own else {}}
+        assert [j.title for j in fetchers.fetch_list(c)] == [want]
+
+
+def test_province_means_canada():
+    place = {"address": {"addressLocality": "Saint-Laurent", "addressRegion": "QC", "addressCountry": "CA"}}
+    assert fetchers._ld_place(place) == "Saint-Laurent, QC, Canada"

@@ -615,6 +615,8 @@ def _sitemap_list(c):
                  # robert half codes like "00750-0013547113-usen", akkodis "us_en_6_971574_1654600"
                  and not re.fullmatch(r"[\d-]+[a-z]{0,4}|us_en_[\d_]+", p, re.I)]
         parts = [p for p in parts if not GUID.fullmatch(p)] or parts
+        # fedex ends with "P25-336093-3", echostar with "Littleton-CO-US/<hash>"
+        parts = [p for p in parts if not re.fullmatch(r"P\d+-\d+-\d+|[0-9a-f]{40,}|.*-[A-Z]{2}-[A-Z]{2}", p)] or parts
         slug = next((p for p in parts if not STATE_END.search(p)), parts[0] if parts else "")
         sep = (c.get("overrides") or {}).get("place_after")
         # randstad puts the city after the title, "data-analyst_san-antonio"
@@ -659,6 +661,9 @@ def _rmk_list(c):
     return list(jobs.values())
 
 
+PROVINCES = {"AB", "BC", "MB", "NB", "NL", "NS", "ON", "PE", "QC", "SK"}
+
+
 def _ld_place(found):
     # one place or a list of them
     places = []
@@ -670,7 +675,11 @@ def _ld_place(found):
         country = (country.get("name") if isinstance(country, dict) else country) or ""
         # a code like IN would read as indiana
         if len(country) < 4 or country.lower().startswith("united states"):
-            country = ""
+            # "Chennai, TN" would read as tennessee
+            country = {"IN": "India", "AU": "Australia"}.get(country.upper(), "") if country != a.get("addressRegion") else ""
+        # fedex lists quebec and ontario jobs with a short country code
+        if str(a.get("addressRegion")).upper() in PROVINCES:
+            country = "Canada"
         places.append(", ".join(x for x in (a.get("addressLocality"), a.get("addressRegion"), country) if x))
     return "; ".join(dict.fromkeys(x for x in places if x))
 
