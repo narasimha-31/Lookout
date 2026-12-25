@@ -460,3 +460,9 @@ def test_itar_line_naming_protected_individuals_is_a_bar():
          "(ie, current Green Card holder), or protected individual as defined by 8 USC.")
     assert dealbreakers(s, F)
     assert not dealbreakers("All applicants are considered without regard to citizenship or protected veteran status.", F)
+
+
+def test_legal_titles_are_dropped():
+    for title in ("Legal Operations Analyst", "Legal Data Analyst - NYC", "Paralegal/Senior Analyst Contracts"):
+        assert employer_title_drop("Acme", title)
+    assert not employer_title_drop("Acme", "Data Analyst (Contract)")
