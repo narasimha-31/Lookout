@@ -466,3 +466,11 @@ def test_legal_titles_are_dropped():
     for title in ("Legal Operations Analyst", "Legal Data Analyst - NYC", "Paralegal/Senior Analyst Contracts"):
         assert employer_title_drop("Acme", title)
     assert not employer_title_drop("Acme", "Data Analyst (Contract)")
+
+
+def test_contract_review_titles_are_dropped():
+    for title in ("Contract Analyst", "Senior Contract Analyst", "Contract Specialist II - Supply Chain", "Contract Administration & Data Analytics Analyst",
+                  "Supply Chain Contracts Specialist", "Senior Analyst, Contract Operations"):
+        assert employer_title_drop("Acme", title), title
+    for title in ("Data Analyst (Contract)", "Contract Data Analyst", "Senior Marketing Analyst / Contract / Remote", "Data Engineer - Contract"):
+        assert employer_title_drop("Acme", title) is None, title
