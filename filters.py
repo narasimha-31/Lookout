@@ -239,10 +239,13 @@ def _clean(text):
 
 
 NEGATIVE = re.compile(r"\b(without|not|no|unable|cannot|can't|won't|never|ineligible|unavailable)\b", re.I)
-VISA = re.compile(r"sponsor|\bvisas?\b|\bh-?1-?b\b|\bopt\b(?![- ]?(out|in)\b)|\bcpt\b|stem opt|immigration|work permit", re.I)
+VISA = re.compile(r"spons[oe]r|\bvisas?\b|\bh-?1-?b\b|\bopt\b(?![- ]?(out|in)\b)|\bcpt\b|stem opt|immigration|work permit", re.I)
 # bank names like First Citizens and Citizens Bank are not citizenship
 CITIZEN = re.compile(r"(?<!first )citizen(?!s (bank|financial))|green ?card|permanent resident|\bu\.?s\.? persons?\b|\bitar\b", re.I)
 REQUIRED = re.compile(r"\b(must|required?|requires|requirement|only|need|needs|eligible|obtain)\b", re.I)
+# "USC/GC" alone, a list that goes on to OPT or H1B is open
+USC_GC = re.compile(r"\bUSC?\s*(/|,|&|and|or)\s*GC\b|\bGC\s*(/|,|&|and|or)\s*USC?\b")
+OTHER_VISAS = re.compile(r"\bOPT\b|\bCPT\b|\bH-?[14]|\bTN\b|\bL2\b|any visa|all visa", re.I)
 CLEARANCE = re.compile(r"security clearance|secret clearance|\bts/sci\b|public trust", re.I)
 # equal opportunity and e-verify text mentions citizenship without restricting it
 BOILERPLATE = re.compile(r"regard|discriminat|equal (employment )?opportunity|e-verify|\bi-9\b|protected"
@@ -283,7 +286,7 @@ def dealbreakers(text, f):
         # "sponsorship is offered exclusively for principal roles", "require unrestricted work authorization"
         if not hit and re.search(r"unrestricted (u\.?s\.? |us )?work authori|sponsor\w* .*\b(exclusively|only) (for|to) (principal|director|senior)", s, re.I):
             hit = "no sponsorship"
-        if not hit and CITIZEN.search(s) and REQUIRED.search(s):
+        if not hit and (CITIZEN.search(s) and REQUIRED.search(s) or USC_GC.search(s) and not OTHER_VISAS.search(text)):
             hit = "citizenship or green card required"
         if not hit and CLEARANCE.search(s) and not no_clearance:
             hit = "clearance"
@@ -323,18 +326,24 @@ GENERAL = re.compile(r"\s*(of\s+)?((professional|relevant|related|work|working|i
 DEGREES = re.compile(r"bachelor|master|degree|\bBS\b|\bMS\b|equivalent", re.I)
 
 
+REQUIRED_HEAD = re.compile(r"(Required|Minimum|Basic) (Qualifications|Requirements|Skills)")
+
+
 def _split_lines(text):
     # headings glued to the line before, like "teamsPreferred Qualifications:"
     text = re.sub("additional requirements|" + PREFERRED.pattern, lambda m: "\n" + m.group(0), text.replace("’", "'"), flags=re.I)
+    text = REQUIRED_HEAD.sub(lambda m: "\n" + m.group(0), text)
+    # "desired" over a separate "preferred" list is the real ask
+    desired_ask = re.search(r"^\W*preferred (qualifications?|skills|experience|requirements)", text, re.I | re.M) and not REQUIRED_HEAD.search(text)
     keep, wished, preferred = [], [], False
     for line in text.splitlines():
         s = line.strip(" -*•\t")
         m = PREFERRED.match(s)
         # "the preferred qualifications are a bonus" is a sentence, not a heading
         if m and not re.match(r"\s+(are|is) ", s[m.end():]):
-            preferred = True
+            preferred = not (desired_ask and s.lower().startswith("desired"))
         else:
-            if len(s) < 60 and HEADING.match(s):
+            if len(s) < 60 and HEADING.match(s) or REQUIRED_HEAD.match(s):
                 preferred = False
             # staffing posts put "minimum 4 years" under preferred
             must = re.match(r"minimum\b.{0,12}\byears?\b|required\s*:", s, re.I) or re.search(r"(?<!not )\brequired\W*$", s, re.I)
@@ -654,6 +663,16 @@ def contract_work(title, text):
         if CONTRACT_EXP.search(s) and re.search(r"experience|knowledge|years|background|understanding|familiar", s, re.I):
             return f"contracts experience: {s[:120]}"
     return None if any(DATA_TOOLS.search(s) for s in lines) else "contracts work with no data skills"
+
+
+C2C = re.compile(r"\bc2c\b|\bcorp[- ]to[- ]corp\b", re.I)
+C2C_OPEN = re.compile(r"\bw-?2\b|\bc2h\b|contract[- ]to[- ](hire|perm)|\b(no|not|without|or|open to|also|accept\w*)\b[^.\n]{0,20}(\bc2c\b|corp[- ]to[- ]corp)"
+                      r"|(\bc2c\b|corp[- ]to[- ]corp)[^.\n]{0,20}\b(not|no|or|ok|okay|accept\w*|available|welcome)\b", re.I)
+
+
+def c2c_only(text):
+    """A visa holder cannot bill through their own company."""
+    return bool(C2C.search(text) and not C2C_OPEN.search(text))
 
 
 # a real data title often names no tool, only excel or the work itself

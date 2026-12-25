@@ -486,3 +486,34 @@ def test_data_titles_pass_without_a_named_tool():
     for title in ("Data Entry Analyst", "Data Annotation Analyst", "Itsm Analyst", "Research Data Coordinator"):
         assert jd_drop(title, "Charlotte, NC", text) == "no technical skill", title
     assert employer_title_drop("Acme", "eDiscovery Data Analyst")
+
+
+def test_misspelled_sponsorship():
+    assert dealbreakers("MUST BE ABLE TO WORK WITHOUT SPONSERSHIP NOW AND IN THE FUTURE", F)
+
+
+def test_usc_gc_only():
+    assert dealbreakers("W2 Requirement\nUSC/GC/GC\nEAD", F)
+    assert dealbreakers("GC/USC only", F)
+    assert not dealbreakers("Visa: USC, GC, OPT, H1B", F)
+    assert not dealbreakers("Degree from USC preferred", F)
+
+
+def test_c2c_only():
+    from filters import c2c_only
+    assert c2c_only("$50-55/hr C2C\nPython and SQL")
+    for ok in ("W2 only, no C2C", "C2C or W2", "Open to C2C", "C2C not accepted", "SQL"):
+        assert not c2c_only(ok)
+
+
+def test_desired_over_preferred_is_the_ask():
+    ask = "Desired Qualifications:\n- Five to seven years of experience in Data Engineering\n"
+    assert years_required(ask + "Preferred Qualifications:\n- Knowledge of AWS") == 5
+    assert years_required(ask) is None
+    assert years_required("Required Qualifications:\n- 2+ years of experience\n" + ask + "Preferred Skills:\n- AWS") == 2
+
+
+def test_required_glued_to_additional_skills():
+    text = ("Additional Skills & QualificationsRequired Qualifications Bachelors degree in Data Science. "
+            "5+ years of experience in data analytics.Preferred Qualifications Experience with 8+ years of experience in pharma")
+    assert years_required(text) == 5
