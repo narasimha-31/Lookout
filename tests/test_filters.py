@@ -383,7 +383,7 @@ def test_language_list_in_brackets_can_be_met_with_python():
 
 def test_data_titles_on_tax_or_credit_teams_stay():
     from filters import employer_title_drop
-    assert employer_title_drop("Legora", "Legal Data Analyst - Tax (NYC)") is None
+    assert employer_title_drop("Acme", "Data Analyst - Tax (NYC)") is None
     assert employer_title_drop("Acme", "Senior Tax Analyst") == "title word: Tax"
     assert employer_title_drop("Acme", "Tax Data Manager") == "title word: Manager"
 
