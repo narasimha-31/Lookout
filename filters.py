@@ -272,6 +272,9 @@ def dealbreakers(text, f):
         itar = re.search(r"\bITAR\b|traffic in arms|export (control|regulation)", s, re.I) and re.search(r"\bmust be\b", s, re.I)
         if BOILERPLATE.search(s) and not itar:
             continue
+        # an export license for controlled technology is not a visa
+        if re.search(r"export licens", s, re.I) and not re.search(r"\bvisas?\b|h-?1-?b|immigra|employment (visa )?sponsorship", s, re.I):
+            continue
         # the agency's name is not a citizenship rule
         s = re.sub(r"citizenship (and|&) immigration services?", "USCIS", s, flags=re.I)
         low = s.lower()

@@ -526,3 +526,10 @@ def test_supply_chain_specialists_dropped():
     for t in ["Supply Chain Analyst", "Associate Supply Chain Analyst", "Supply Chain Data Specialist", "SAP Materials Management Specialist",
               "Digital Supply Chain Specialist", "Supply Chain Data Engineer", "Material Planner", "Associate Data Analyst"]:
         assert not drop("Acme", t), t
+
+
+def test_export_license_is_not_visa_sponsorship():
+    s = ("Please note that any offer of employment may be conditioned on your authorization to receive software or technology "
+         "controlled under these U.S. export laws without sponsorship for an export license.")
+    assert dealbreakers(s, F) == []
+    assert dealbreakers("We are unable to sponsor visas for this role.", F)
