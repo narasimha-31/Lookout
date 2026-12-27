@@ -45,20 +45,21 @@ def test_company_and_title_rules():
     assert flt.employer_title_drop("Acme", "Lead Data Analyst") == "title word: Lead"
     assert flt.employer_title_drop("Acme", "Staffing Analyst") is None
     assert flt.employer_title_drop("Acme", "International Trade Analyst") is None
-    assert flt.employer_title_drop("Acme", "Senior Financial Analyst") == "title word: Financial Analyst"
-    assert flt.employer_title_drop("Gartner", "Sr. Finance Analyst") == "title word: Finance Analyst"
+    assert flt.employer_title_drop("Acme", "Senior Financial Analyst") is None
+    assert flt.employer_title_drop("Gartner", "Sr. Finance Analyst") is None
     assert flt.employer_title_drop("Acme", "Financial Data Analyst") is None
-    for t in ("Senior Analyst, Finance", "Financial Operations Analyst", "Accounts Receivable Analyst", "Business Affairs Analyst",
+    for t in ("Senior Analyst, Finance", "Financial Operations Analyst", "FP&A Financial Analyst"):
+        assert flt.employer_title_drop("Acme", t) is None, t
+    for t in ("Accounts Receivable Analyst", "Business Affairs Analyst",
               "Senior Regulatory Affairs Specialist - Data Management", "Regulatory Affairs Data Specialist"):
         assert flt.employer_title_drop("Acme", t), t
     for t in ("Analytics Engineer, Finance", "Finance Business Intelligence Analyst", "Financial Systems Analyst"):
         assert flt.employer_title_drop("Acme", t) is None, t
-    assert flt.employer_title_drop("Freeport LNG", "Sr. Analyst, Financial Reporting") == "finance title: Financial Reporting"
+    assert flt.employer_title_drop("Freeport LNG", "Sr. Analyst, Financial Reporting") is None
     assert flt.employer_title_drop("Alcoa", "Global IT Sourcing Specialist") == "supply chain job, not analyst work"
     assert flt.employer_title_drop("Acme", "IT Analyst - Cloud Engineer 2") == "title word: Cloud Engineer"
     for t in ("Regulatory Data Analyst", "Analyst, Regulatory Operations", "Compliance Data Analyst"):
         assert flt.employer_title_drop("Acme", t), t
-    assert flt.employer_title_drop("Acme", "FP&A Financial Analyst") == "finance title: FP&A"
 
 
 def test_description_rules():
@@ -134,7 +135,7 @@ def test_medical_jobs():
 
 def test_finance_titles():
     for t, w in [("Quant Analytics Senior Associate", "Quant"), ("Credit Risk Data Analyst", "Credit"), ("Fraud Intelligence Analyst", "Fraud"),
-                 ("AML/KYC Analyst", "AML"), ("FP&A Analyst", "FP&A"), ("Pricing Analyst", "Pricing"), ("Deal Desk Analyst", "Deal Desk"),
+                 ("AML/KYC Analyst", "AML"), ("Pricing Analyst", "Pricing"), ("Deal Desk Analyst", "Deal Desk"),
                  ("Regulatory Reporting Analyst", "Regulatory Reporting"), ("Portfolio Solutions Associate", "Portfolio")]:
         assert flt.employer_title_drop("Acme", t) == f"finance title: {w}", t
     assert flt.employer_title_drop("Acme", "Data Analyst") is None

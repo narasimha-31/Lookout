@@ -89,6 +89,7 @@ def _why(company, job, text, years, f):
         lambda: text and flt.c2c_only(text) and "c2c only",
         lambda: text and (tool := flt.work_tool(name, job.title, text)) and f"company system: {tool[:120]}",
         lambda: text and (flt.not_cs(text, job.title) and f"degree or finance work: {flt.not_cs(text, job.title)}"),
+        lambda: flt.finance_gate(job.title, text),
         lambda: (flt.software_required(text) or "") and f"software language: {flt.software_required(text)}",
         lambda: (flt.dealbreakers(text, f) or [None])[0],
         lambda: flt.student_only(job.title, text) and "internship needs enrollment",

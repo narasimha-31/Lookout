@@ -643,6 +643,35 @@ SUPPLY_JOB = re.compile(r"\b(specialist|associate|assoc|coordinator|buyer|clerk|
 SUPPLY_DATA = re.compile(r"analy|\b(data|bi|insights?|reporting|sap|systems?|digital)\b", re.I)
 
 
+# plain finance analyst titles are open, judged on the posting by finance_gate
+FIN_OPEN = re.compile(r"\b(financial|finance|fp&a)\b", re.I)
+FIN_WORDS = re.compile(r"(?i)financial analyst|finance analyst|fp&a|finance|financial|financial reporting")
+ACCOUNTING_ASK = re.compile(r"\bCPA\b|\b(accounting|audit(ing)?|tax|general ledger|GAAP)\b.{0,30}\b(experience|background)\b"
+                            r"|\b(experience|background)\b.{0,60}\b(accounting|audit(ing)?|tax|general ledger)\b", re.I)
+
+
+def finance_open(title):
+    return bool(FIN_OPEN.search(title) and re.search(r"\banalyst", title, re.I))
+
+
+def finance_gate(title, text):
+    """Why an open finance title fails on its posting, or None."""
+    if not finance_open(title):
+        return None
+    if not text:
+        return "finance title with no description"
+    years = years_required(text)
+    if years is not None and years >= 3:
+        return f"finance title asks {years} years"
+    for s in (s for line in _required_lines(text) for s in _sentences(line) if not SOFT.search(s)):
+        m = DEGREE_FIELD.search(s)
+        if m and re.search(r"financ|accounting|economics", m[2], re.I) and not CS_OK.search(m[2]):
+            return f"finance degree only: {s[:120]}"
+        if ACCOUNTING_ASK.search(s):
+            return f"accounting background: {s[:120]}"
+    return None
+
+
 def employer_title_drop(company, title):
     """Why the company or title rules this job out, or None. Needs no description."""
     if AUTO_REJECT.search(company):
@@ -654,7 +683,8 @@ def employer_title_drop(company, title):
         return f"medical title: {m[0]}"
     # risk and pricing are energy trading work too
     m = next((x for x in FINANCE_TITLE.finditer(title) if not (
-        re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))), None)
+        re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))
+        and not (FIN_WORDS.fullmatch(x[0]) and finance_open(title))), None)
     if m:
         return f"finance title: {m[0]}"
     if SUPPLY.search(title) and SUPPLY_JOB.search(title) and not SUPPLY_DATA.search(title):
@@ -663,7 +693,8 @@ def employer_title_drop(company, title):
         return "big brand, not early career"
     # a data role on a tax or finance team is still data work
     words = [w for w in TITLE_DROP.findall(title)
-             if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a|finance|financial", w) and DATA_TITLE.search(title))]
+             if not (re.fullmatch(r"(?i)credit|treasury|tax|accounting|fp&a|finance|financial", w) and DATA_TITLE.search(title))
+             and not (FIN_WORDS.fullmatch(w) and finance_open(title))]
     return f"title word: {words[0]}" if words else None
 
 
