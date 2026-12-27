@@ -710,6 +710,8 @@ def _sitemap_detail(c, job, headers=None, params=None):
             if isinstance(item, dict) and item.get("@type") == "JobPosting":
                 job.title = html.unescape(html.unescape(item.get("title") or job.title))
                 job.location = _ld_place(item.get("jobLocation")) or job.location
+                if item.get("jobLocationType") == "TELECOMMUTE" and "remote" not in job.location.lower():
+                    job.location = f"Remote ({job.location})" if job.location else "Remote"
                 # experis leaves the address as "[addressLocality]"
                 plain = "[" in job.location and re.search(r'"jobLocation":"([^"]+)"', page)
                 if plain:

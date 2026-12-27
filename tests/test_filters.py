@@ -533,3 +533,11 @@ def test_export_license_is_not_visa_sponsorship():
          "controlled under these U.S. export laws without sponsorship for an export license.")
     assert dealbreakers(s, F) == []
     assert dealbreakers("We are unable to sponsor visas for this role.", F)
+
+
+def test_years_line_ending_in_preferred_is_a_wish():
+    t = ("What You'll Bring:\n- Bachelor's Degree - Required\n"
+         "- 2-4 years hospital/payer claims data analysis (hospital claims, etc.), including testing and verification of accuracy – Preferred .\n"
+         "- Strong math and analytical skills - Required .")
+    assert years_required(t) is None
+    assert years_preferred(t) == 2

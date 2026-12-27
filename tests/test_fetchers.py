@@ -1251,3 +1251,12 @@ def test_sitemap_keeps_lowercase_job_numbers(monkeypatch):
     monkeypatch.setattr(fetchers, "http", lambda *a, **k: type("R", (), {"text": page}))
     c = {"platform": "sitemap", "board": "x.com/s.xml", "overrides": {"job_path": "/opportunity/"}}
     assert len(fetchers.fetch_list(c)) == 1
+
+
+def test_telecommute_posting_reads_remote(monkeypatch):
+    page = ('<script type="application/ld+json">{"@type":"JobPosting","title":"Client Analyst","description":"<p>Excel</p>",'
+            '"jobLocationType":"TELECOMMUTE"}</script>')
+    monkeypatch.setattr(fetchers, "http", fake_http({"/job/": Resp(text=page)}, []))
+    j = Job("1", "Client Analyst", "US", "https://builtin.com/job/client-analyst/1")
+    fetchers.fetch_detail({"platform": "builtin"}, j)
+    assert j.location == "Remote (US)"

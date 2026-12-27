@@ -419,14 +419,21 @@ def years_required(text):
 
 def years_preferred(text):
     """Years listed only as a wish, or None."""
-    return _years(_split_lines(_plain_years(text))[1])
+    keep, wished = _split_lines(_plain_years(text))
+    return _years(wished + [x for x in keep if WISH_END.search(x)], wish=True)
 
 
-def _years(lines):
+# "2-4 years claims analysis – Preferred" puts the wish at the end of the line
+WISH_END = re.compile(r"[-–—(]\s*(preferred|a plus|nice to have)\W*$", re.I)
+
+
+def _years(lines, wish=False):
     # every required line has to be met, so the biggest counts; "or" lines are other ways in
     groups, joined = [], False
     for line in lines:
         vals = []
+        if not wish and WISH_END.search(line):
+            continue
         for s in _sentences(line):
             # "Bachelor's Degree = 4 years" turns a degree into years, it is not a bar
             if (HISTORY.search(s) and not ASK.match(s)) or re.search(r"degree\s*=\s*\d", s, re.I):
@@ -434,11 +441,13 @@ def _years(lines):
             found = []
             for m in YEARS.finditer(s):
                 # "8+ years in consulting" or "5 years working" count without the word experience
-                work = "+" in m.group(0) or "or more" in m.group(0).lower() or re.match(r"\s+(or more\s+)?(working|in|as|of hands-on)\b", s[m.end():], re.I)
+                # a bullet that opens with the years is an ask, "2-4 years claims analysis"
+                work = ("+" in m.group(0) or "or more" in m.group(0).lower() or re.match(r"\s+(or more\s+)?(working|in|as|of hands-on)\b", s[m.end():], re.I)
+                        or not s[:m.start()].strip(" -*•–"))
                 if "experience" not in s.lower() and not work:
                     continue
                 # "5 years preferred" is a wish, not a bar
-                if re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
+                if not wish and re.search(r"prefer|nice to have|a plus|bonus", s[m.end():m.end() + 30], re.I):
                     continue
                 nums = [NUMBER_WORDS[x.lower()] if x.lower() in NUMBER_WORDS else int(x) for x in re.findall(r"\d{1,2}|" + "|".join(NUMBER_WORDS), m.group(0), re.I)]
                 # the low end of a range is the bar, "3-5 years" takes three
