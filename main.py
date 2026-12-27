@@ -506,7 +506,7 @@ def audit():
 if __name__ == "__main__":
     load_env()
     try:
-        audit() if "--audit" in sys.argv else heartbeat() if "--heartbeat" in sys.argv else run()
+        audit() if "--audit" in sys.argv else heartbeat() if "--heartbeat" in sys.argv else learn() if "--learn" in sys.argv else run()
     except Exception as e:
         # never print details, the logs are public
         print(f"run failed: {type(e).__name__}")
