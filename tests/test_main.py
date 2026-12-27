@@ -422,7 +422,7 @@ def test_title_place_counts_when_location_missing(world):
 
 
 def test_wide_titles_need_a_real_data_tool(world):
-    world["jobs"] = [job(1, "Inventory Associate"), job(2, "Inventory Associate II"), job(3, "Inventory Associate I")]
+    world["jobs"] = [job(1, "Settlements Associate"), job(2, "Settlements Associate II"), job(3, "Settlements Associate I")]
     world["jd"] = {"1": "<p>Build reports in SQL and Tableau</p>", "2": "<p>Advanced Excel</p>", "3": ""}
     assert main.check(company(), F)[0] == 1
 
@@ -578,9 +578,9 @@ def test_same_startup_job_from_two_vc_boards_sends_once(world, monkeypatch):
 
 def test_same_posting_on_two_boards_sends_once(world):
     main.SENT.clear()
-    world["jobs"] = [Job("1", "Supply Chain Associate", "Durham, NC", "https://careers.dukehealth.org/us/en/job/276926")]
+    world["jobs"] = [Job("1", "Supply Chain Analyst", "Durham, NC", "https://careers.dukehealth.org/us/en/job/276926")]
     assert main.check(company(), F)[0] == 1
-    world["jobs"] = [Job("2", "Supply Chain Associate", "", "https://career4.successfactors.com/career?company=duke&career_job_req_id=276926&x=1")]
+    world["jobs"] = [Job("2", "Supply Chain Analyst", "", "https://career4.successfactors.com/career?company=duke&career_job_req_id=276926&x=1")]
     assert main.check(company(2), F)[0] == 0
     assert world["saved"][-1]["drop_reason"] == "already sent from another board"
     world["jobs"] = [Job("3", "Data Analyst", "Austin, TX", "https://careers.kula.ai/invoca/54655")]

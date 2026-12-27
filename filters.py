@@ -626,6 +626,11 @@ def medical_text(text):
     return found if len(seen) >= 2 else []
 
 
+SUPPLY = re.compile(r"\b(supply chain|logistics?|procurement|purchasing|sourcing|inventory|materials?|warehouse|freight|shipping|distribution)\b", re.I)
+SUPPLY_JOB = re.compile(r"\b(specialist|associate|assoc|coordinator|buyer|clerk|engineer)\b", re.I)
+SUPPLY_DATA = re.compile(r"analy|\b(data|bi|insights?|reporting|sap|systems?|digital)\b", re.I)
+
+
 def employer_title_drop(company, title):
     """Why the company or title rules this job out, or None. Needs no description."""
     if AUTO_REJECT.search(company):
@@ -640,6 +645,8 @@ def employer_title_drop(company, title):
         re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))), None)
     if m:
         return f"finance title: {m[0]}"
+    if SUPPLY.search(title) and SUPPLY_JOB.search(title) and not SUPPLY_DATA.search(title):
+        return "supply chain job, not analyst work"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
     # a data role on a tax or finance team is still data work

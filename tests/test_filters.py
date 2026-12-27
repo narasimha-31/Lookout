@@ -517,3 +517,12 @@ def test_required_glued_to_additional_skills():
     text = ("Additional Skills & QualificationsRequired Qualifications Bachelors degree in Data Science. "
             "5+ years of experience in data analytics.Preferred Qualifications Experience with 8+ years of experience in pharma")
     assert years_required(text) == 5
+
+
+def test_supply_chain_specialists_dropped():
+    from filters import employer_title_drop as drop
+    for t in ["Supply Chain Specialist", "Sr. Supply Chain Specialist", "Supply Chain Logistics Associate", "Procurement Specialist", "Logistics Coordinator", "Supply Chain Engineer"]:
+        assert drop("Acme", t), t
+    for t in ["Supply Chain Analyst", "Associate Supply Chain Analyst", "Supply Chain Data Specialist", "SAP Materials Management Specialist",
+              "Digital Supply Chain Specialist", "Supply Chain Data Engineer", "Material Planner", "Associate Data Analyst"]:
+        assert not drop("Acme", t), t

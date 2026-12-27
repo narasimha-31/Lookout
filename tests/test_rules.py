@@ -54,7 +54,7 @@ def test_company_and_title_rules():
     for t in ("Analytics Engineer, Finance", "Finance Business Intelligence Analyst", "Financial Systems Analyst"):
         assert flt.employer_title_drop("Acme", t) is None, t
     assert flt.employer_title_drop("Freeport LNG", "Sr. Analyst, Financial Reporting") == "finance title: Financial Reporting"
-    assert flt.employer_title_drop("Alcoa", "Global IT Sourcing Specialist") == "title word: Sourcing"
+    assert flt.employer_title_drop("Alcoa", "Global IT Sourcing Specialist") == "supply chain job, not analyst work"
     assert flt.employer_title_drop("Acme", "IT Analyst - Cloud Engineer 2") == "title word: Cloud Engineer"
     for t in ("Regulatory Data Analyst", "Analyst, Regulatory Operations", "Compliance Data Analyst"):
         assert flt.employer_title_drop("Acme", t), t
