@@ -2,6 +2,7 @@ import pytest
 import json
 
 import fetchers
+import filters as flt
 import mail
 from fetchers import Job
 
@@ -1260,3 +1261,13 @@ def test_telecommute_posting_reads_remote(monkeypatch):
     j = Job("1", "Client Analyst", "US", "https://builtin.com/job/client-analyst/1")
     fetchers.fetch_detail({"platform": "builtin"}, j)
     assert j.location == "Remote (US)"
+
+
+def test_wpjobs_keeps_post_date_and_contract_type(monkeypatch):
+    row = {"id": 5, "link": "l", "title": {"rendered": "Data Analyst"}, "meta": {"_job_location": "Carmel, Indiana"},
+           "date_gmt": "2026-12-11T20:27:00", "class_list": ["job_listing", "job-type-temporary-contract"]}
+    monkeypatch.setattr(fetchers, "http", fake_http({"wp/v2/job-listings": lambda kw: Resp([row])}, []))
+    job = fetchers.fetch_list({"platform": "wpjobs", "board": "bhsg.com/jobs"})[0]
+    assert job.raw["postDate"] == "2026-12-11T20:27:00+00:00"
+    monkeypatch.setattr(fetchers, "http", fake_http({"job-listings/5": Resp({"content": {"rendered": "<p>SQL</p>"}})}, []))
+    assert flt.contract(job.title, fetchers.fetch_detail({"platform": "wpjobs", "board": "bhsg.com/jobs"}, job))

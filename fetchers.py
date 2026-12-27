@@ -1252,7 +1252,7 @@ def _wpjobs_list(c):
     jobs = []
     for n in range(1, 200):
         rows = http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}",
-                    params={"per_page": 100, "page": n, "_fields": "id,link,title,slug,meta._job_location"}).json()
+                    params={"per_page": 100, "page": n, "_fields": "id,link,title,slug,meta._job_location,date_gmt,class_list"}).json()
         for r in rows:
             title = html.unescape(r["title"]["rendered"]).strip()
             where = (r.get("meta") or {}).get("_job_location") or ""
@@ -1262,14 +1262,20 @@ def _wpjobs_list(c):
             # harnham lists uk jobs as "Bath, Somerset", with no country
             if (c.get("overrides") or {}).get("us_only") and not US_PLACE.search(where):
                 continue
-            jobs.append(Job(str(r["id"]), title, f"{m[1].replace('-', ' ').title()}, {m[2].upper()}" if m else where, r["link"]))
+            # the post keeps the date the job first went up, even when it shows on the site later
+            raw = {"postDate": r["date_gmt"] + "+00:00"} if r.get("date_gmt") else {}
+            if any("temporary" in k or "contract" in k for k in r.get("class_list") or [] if k.startswith("job-type-")):
+                raw["contract"] = True
+            jobs.append(Job(str(r["id"]), title, f"{m[1].replace('-', ' ').title()}, {m[2].upper()}" if m else where, r["link"], raw))
         if len(rows) < 100 or (c.get("newest") and len(jobs) >= c["newest"]):
             break
     return jobs
 
 def _wpjobs_detail(c, job):
-    return http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}/{job.id}",
+    body = http("GET", f"https://{c['board']}/wp-json/wp/v2/{_wp_type(c)}/{job.id}",
                 params={"_fields": "content"}).json()["content"]["rendered"]
+    # the job type sits in a tag, not in the posting
+    return ("<p>Job type: Temporary/Contract</p>" if (job.raw or {}).get("contract") else "") + body
 
 def _flight_texts(flight):
     # rows are id:json lines or id:T<byte length>,text with no line break after
