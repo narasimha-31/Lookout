@@ -746,10 +746,20 @@ def _sitemap_detail(c, job, headers=None, params=None):
     if data:
         unesc = lambda s: re.sub(r"\\x([0-9a-fA-F]{2})|\\u([0-9a-fA-F]{4})|\\(/)",
                                  lambda m: m[3] or chr(int(m[1] or m[2], 16)), s)
-        fields = dict(re.findall(r'"(\w+)":"((?:[^"\\]|\\.)*)"', unesc(data[1])))
+        # pages carry other jobs too, the posting code in the url picks this one
+        text, code = unesc(page[data.start():]), job.url.rstrip("/").rsplit("/", 1)[-1]
+        start = text.find(f'"unique_job_number":"{code}')
+        start = start if start >= 0 else text.find('"unique_job_number"')
+        end = text.find('"unique_job_number"', start + 1)
+        fields = dict(re.findall(r'"(\w+)":"((?:[^"\\]|\\.)*)"', text[start:end if end > 0 else len(text)]))
         job.title = unesc(fields.get("jobtitle") or job.title)
-        job.location = ", ".join(x for x in (fields.get("city"), fields.get("stateprovince")) if x) or job.location
-        return unesc(fields.get("description", "") + fields.get("skills", ""))
+        place = ", ".join(x for x in (fields.get("city"), fields.get("stateprovince")) if x)
+        job.location = (f"Remote ({place})" if place else "Remote") if fields.get("remote") == "Yes" else place or job.location
+        low, high = fields.get("payrate_min"), fields.get("payrate_max")
+        unit = {"Hourly": "an hour", "Yearly": "a year", "Weekly": "a week", "Monthly": "a month"}.get(fields.get("payrate_period"), "")
+        money = lambda n: f"${int(float(n)):,}" if float(n) == int(float(n)) else f"${float(n):,.2f}"
+        pay = f"<p>Pay: {money(low)} - {money(high)} {unit}".rstrip() + "</p>" if low and high else ""
+        return unesc(fields.get("description", "") + fields.get("skills", "")) + pay
     # successfactors career sites only have it in the page, with the place in labelled fields after the description
     fields = re.findall(r'joblayouttoken-label"[^>]*>\s*([^<]*?):?\s*</span>\s*<span[^>]*>\s*([^<]*?)\s*</span>', page)
     place = [html.unescape(v) for k, v in fields if re.search(r"city|state|country|location", k, re.I) and re.search(r"[a-z]", v, re.I)]

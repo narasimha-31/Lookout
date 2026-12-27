@@ -535,6 +535,20 @@ def test_robert_half_detail_from_page_data(monkeypatch):
     assert (j.title, j.location) == ("Data Analyst", "Stamford, CT")
 
 
+def test_robert_half_picks_its_own_job_with_pay_and_remote(monkeypatch):
+    other = (r"\x22jobs\x22:[{\x22unique_job_number\x22:\x2202310-9-usen\x22,\x22jobtitle\x22:\x22Portfolio Analyst\x22,"
+             r"\x22description\x22:\x22<p>Other<\/p>\x22,\x22city\x22:\x22Boston\x22,\x22stateprovince\x22:\x22MA\x22,"
+             r"\x22payrate_min\x22:\x22120000\x22,\x22payrate_max\x22:\x22160000\x22,\x22payrate_period\x22:\x22Yearly\x22,\x22remote\x22:\x22No\x22}],")
+    own = (r"\x22jobs\x22:[{\x22unique_job_number\x22:\x2202303-95-usen\x22,\x22jobtitle\x22:\x22Business Analyst Consultant\x22,"
+           r"\x22description\x22:\x22<p>ERP work<\/p>\x22,\x22city\x22:\x22Minneapolis\x22,\x22payrate_min\x22:\x2245\x22,"
+           r"\x22payrate_max\x22:\x2250\x22,\x22payrate_period\x22:\x22Hourly\x22,\x22remote\x22:\x22Yes\x22,\x22stateprovince\x22:\x22MN\x22}]")
+    monkeypatch.setattr(fetchers, "http", fake_http({"/job/": Resp(text="var x = '" + other + own + "';")}, []))
+    j = Job("u", "business analyst consultant", "", "https://h.com/us/en/job/minneapolis-mn/business-analyst-consultant/02303-95-use")
+    d = fetchers.fetch_detail({"platform": "sitemap"}, j)
+    assert d == "<p>ERP work</p><p>Pay: $45 - $50 an hour</p>"
+    assert (j.title, j.location) == ("Business Analyst Consultant", "Remote (Minneapolis, MN)")
+
+
 def test_sitemap_reads_phenom_pages(monkeypatch):
     page = ('<script>phApp.ddo = {"jobDetail":{"data":{"job":{"title":"Data Analyst","cityState":"Austin, Texas",'
             '"description":"<p>SQL and Power BI</p>"}}}}; phApp.ddoRealPath = {}</script>')
