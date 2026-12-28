@@ -559,7 +559,11 @@ def test_finance_gate_years_degree_and_accounting():
     assert flt.finance_gate("Financial Analyst", ok) is None
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- 3+ years of experience in FP&A\n- Excel") == "finance title asks 3 years"
     assert flt.finance_gate("FP&A Analyst", "Requirements:\n- Bachelor's degree in Finance or Accounting\n- Excel")
-    assert flt.finance_gate("Financial Analyst", "Requirements:\n- Bachelor's degree in Finance, Statistics or related field\n- Excel") is None
+    assert flt.finance_gate("Financial Analyst I", "Requirements:\n- Bachelor's degree in Finance, Statistics or related field\n- Excel") is None
+    assert flt.finance_gate("Financial Analyst", "Requirements:\n- Bachelor's degree in Finance, Statistics or related field\n- Excel") == "finance title with no years listed"
+    assert flt.finance_gate("Senior Financial Analyst", ok) == "senior finance title"
+    assert flt.finance_gate("Financial Analyst II", ok) == "senior finance title"
+    assert flt.finance_gate("Financial Analyst", "Requirements:\n- 0-2 years of experience\n- Excel") is None
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- 1 year of accounting experience\n- Excel")
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- CPA required")
     assert flt.finance_gate("Financial Analyst", "") == "finance title with no description"

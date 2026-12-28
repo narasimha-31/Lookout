@@ -650,6 +650,10 @@ ACCOUNTING_ASK = re.compile(r"\bCPA\b|\b(accounting|audit(ing)?|tax|general ledg
                             r"|\b(experience|background)\b.{0,60}\b(accounting|audit(ing)?|tax|general ledger)\b", re.I)
 
 
+FIN_SENIOR = re.compile(r"\b(senior|sr|lead|principal|staff|ii|iii|iv|2|3)\b", re.I)
+FIN_ENTRY = re.compile(r"\b(junior|jr|entry|associate|graduate|new grad|i|1)\b", re.I)
+
+
 def finance_open(title):
     return bool(FIN_OPEN.search(title) and re.search(r"\banalyst", title, re.I))
 
@@ -660,9 +664,13 @@ def finance_gate(title, text):
         return None
     if not text:
         return "finance title with no description"
+    if FIN_SENIOR.search(title):
+        return "senior finance title"
     years = years_required(text)
-    if years is not None and years >= 3:
+    if years is not None and years > 2:
         return f"finance title asks {years} years"
+    if years is None and not FIN_ENTRY.search(title):
+        return "finance title with no years listed"
     for s in (s for line in _required_lines(text) for s in _sentences(line) if not SOFT.search(s)):
         m = DEGREE_FIELD.search(s)
         if m and re.search(r"financ|accounting|economics", m[2], re.I) and not CS_OK.search(m[2]):
