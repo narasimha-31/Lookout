@@ -697,6 +697,8 @@ def employer_title_drop(company, title):
         return f"finance title: {m[0]}"
     if SUPPLY.search(title) and SUPPLY_JOB.search(title) and not SUPPLY_DATA.search(title):
         return "supply chain job, not analyst work"
+    if re.search(r"\bgis\b.*\bspecialists?\b|\bspecialists?\b.*\bgis\b", title, re.I):
+        return "gis specialist"
     if BIG.search(company) and not EARLY.search(title):
         return "big brand, not early career"
     # a data role on a tax or finance team is still data work

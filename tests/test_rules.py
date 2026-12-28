@@ -34,6 +34,13 @@ def test_totalenergies_visa_line():
     assert flt.jd_drop("Analyst", "Houston, TX", text).startswith("sponsorship")
 
 
+def test_gis_specialists_drop():
+    assert flt.employer_title_drop("Oncor", "GIS Specialist II") == "gis specialist"
+    assert flt.employer_title_drop("Oncor", "Specialist, GIS Data") == "gis specialist"
+    assert flt.employer_title_drop("Oncor", "GIS Data Analyst") is None
+    assert flt.employer_title_drop("Oncor", "GIS Analyst") is None
+
+
 def test_company_and_title_rules():
     assert flt.employer_title_drop("Georgia Power", "Data Analyst") == "auto-reject employer"
     assert flt.employer_title_drop("U.S. Bank", "Data Analyst") == "auto-reject employer"
