@@ -98,7 +98,7 @@ DATA_ENGINEER = re.compile(r"\b(data|analytics|etl|databases?|cloud|snowflake|da
 
 
 def max_years(title):
-    return 3 if DATA_ENGINEER.search(title) else 4
+    return 3
 
 
 def title_ok(title, f):
