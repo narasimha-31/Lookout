@@ -101,9 +101,10 @@ def discover():
 
 # role phrases across the tracked areas; each run takes the next few with each site
 ROLE_QUERIES = ["data analyst", "business intelligence analyst", "data engineer", "analytics engineer", "business analyst",
-                "reporting analyst", "financial analyst", "fp&a analyst", "supply chain analyst", "demand planner",
-                "procurement analyst", "inventory analyst", "pricing analyst", "revenue analyst", "risk analyst",
-                "credit analyst", "investment analyst", "operations analyst", "marketing analyst", "sales operations analyst",
+                "reporting analyst", "supply chain analyst", "demand planner", "procurement analyst", "inventory analyst",
+                "healthcare data analyst", "clinical data analyst", "healthcare business intelligence analyst", "population health analyst",
+                "renewable energy analyst", "solar data analyst", "energy data analyst", "utility data analyst", "power market analyst",
+                "battery storage analyst", "operations analyst", "marketing analyst", "sales operations analyst",
                 "product analyst", "energy analyst", "commodity analyst", "gis analyst", "sap analyst", "data governance analyst"]
 SITES = ["jobs.ashbyhq.com", "job-boards.greenhouse.io", "jobs.lever.co", "myworkdayjobs.com"]
 # brave gives 1000 free a month, 8 runs a day of 4 stays under it
