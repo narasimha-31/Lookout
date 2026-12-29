@@ -543,8 +543,19 @@ def test_years_line_ending_in_preferred_is_a_wish():
     assert years_preferred(t) == 2
 
 
-def test_finance_analyst_titles_open_but_accounting_stays_blocked():
+def test_finance_titles_paused():
     import filters as flt
+    assert not flt.FINANCE_OPEN
+    for t in ["Financial Analyst", "Financial Analyst I", "FP&A Analyst", "Finance Analyst", "Financial Reporting Analyst"]:
+        assert employer_title_drop("Acme", t), t
+    for t in ["Financial Data Analyst", "Finance Business Intelligence Analyst", "Analytics Engineer, Finance"]:
+        assert employer_title_drop("Acme", t) is None, t
+    assert flt.finance_gate("Financial Analyst", "") is None
+
+
+def test_finance_analyst_titles_open_but_accounting_stays_blocked(monkeypatch):
+    import filters as flt
+    monkeypatch.setattr(flt, "FINANCE_OPEN", True)
     for t in ["Financial Analyst", "Senior Financial Analyst", "FP&A Analyst", "Finance Analyst II", "Financial Reporting Analyst"]:
         assert employer_title_drop("Acme", t) is None, t
     for t in ["Staff Accountant", "Credit Analyst", "Tax Analyst", "Financial Analyst Manager", "Treasury Analyst"]:
@@ -553,8 +564,9 @@ def test_finance_analyst_titles_open_but_accounting_stays_blocked():
     assert flt.finance_gate("Data Analyst", "Requirements:\n- 5 years of experience") is None
 
 
-def test_finance_gate_years_degree_and_accounting():
+def test_finance_gate_years_degree_and_accounting(monkeypatch):
     import filters as flt
+    monkeypatch.setattr(flt, "FINANCE_OPEN", True)
     ok = "Requirements:\n- 2 years of experience in financial analysis\n- Advanced Excel and SQL"
     assert flt.finance_gate("Financial Analyst", ok) is None
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- 3+ years of experience in FP&A\n- Excel") == "finance title asks 3 years"

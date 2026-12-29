@@ -654,8 +654,12 @@ FIN_SENIOR = re.compile(r"\b(senior|sr|lead|principal|staff|ii|iii|iv|2|3)\b", r
 FIN_ENTRY = re.compile(r"\b(junior|jr|entry|associate|graduate|new grad|i|1)\b", re.I)
 
 
+# paused, set True to let 0 to 2 year finance analyst titles through again
+FINANCE_OPEN = False
+
+
 def finance_open(title):
-    return bool(FIN_OPEN.search(title) and re.search(r"\banalyst", title, re.I))
+    return bool(FINANCE_OPEN and FIN_OPEN.search(title) and re.search(r"\banalyst", title, re.I))
 
 
 def finance_gate(title, text):
