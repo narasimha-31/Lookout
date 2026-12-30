@@ -579,3 +579,18 @@ def test_finance_gate_years_degree_and_accounting(monkeypatch):
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- 1 year of accounting experience\n- Excel")
     assert flt.finance_gate("Financial Analyst", "Requirements:\n- CPA required")
     assert flt.finance_gate("Financial Analyst", "") == "finance title with no description"
+
+
+def test_entry_level():
+    import filters as flt
+    assert flt.entry_level("Data Analyst", "Requirements\n- 0-1 years of experience with SQL")
+    assert flt.entry_level("Data Analyst", "Requirements\n- 1+ years of experience with SQL")
+    assert not flt.entry_level("Data Analyst", "Requirements\n- 2+ years of experience with SQL")
+    assert not flt.entry_level("Junior Data Analyst", "Requirements\n- 3+ years of experience with SQL")
+    assert not flt.entry_level("Senior Analyst, Business Analytics", "Requirements\n- 1+ years of experience with SQL")
+    assert not flt.entry_level("Experienced Analyst", "Requirements\n- 0-1 years of experience with SQL")
+    for t in ("Junior Data Analyst", "Jr. BI Analyst", "Data Analyst I", "Entry Level Reporting Analyst", "Associate Data Analyst",
+              "Data Analyst, New Grad"):
+        assert flt.entry_level(t, "Requirements\n- SQL and Excel"), t
+    for t in ("Data Analyst", "Associate Director, Analytics", "Senior Associate, Data", "Data Analyst II"):
+        assert not flt.entry_level(t, "Requirements\n- SQL and Excel"), t

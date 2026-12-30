@@ -25,6 +25,17 @@ def test_subject_shows_years_place_and_tools():
     assert mail._short_place("United States") == "US" and mail._short_place("") == "location ?"
 
 
+def test_entry_job_gets_a_banner(monkeypatch):
+    monkeypatch.setenv("GMAIL_USER", "a@b.c")
+    monkeypatch.setenv("ALERT_TO", "a@b.c")
+    job = Job("1", "Junior Data Analyst", "Houston, TX", "https://x/1")
+    msg = mail.job_email("Acme", job, "<p>SQL</p>", [], "Nov 06", tags=["ENTRY"])
+    assert "Entry level" in msg.get_body(("html",)).get_content()
+    assert "Entry level" in msg.get_body(("plain",)).get_content()
+    other = mail.job_email("Acme", job, "<p>SQL</p>", [], "Nov 06")
+    assert "Entry level" not in other.get_body(("html",)).get_content()
+
+
 def test_email_has_fit_row_and_job_header(monkeypatch):
     monkeypatch.setenv("GMAIL_USER", "a@b.c")
     monkeypatch.setenv("ALERT_TO", "a@b.c")

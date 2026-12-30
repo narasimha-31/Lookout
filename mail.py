@@ -232,8 +232,9 @@ def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags
     key_line = (f"<p style='margin:8px 0 0;color:#5f6368;font-size:13px'>{_mark('&nbsp;Yellow&nbsp;', YELLOW)} is a data skill, "
                 f"{_mark('&nbsp;blue&nbsp;', BLUE)} is any other skill.</p>")
     left_out = "Benefits, company and legal text are left out. The full posting is on the apply page." if any(parts["skip"]) else ""
+    entry = ("Entry level: junior title, no years listed" if years is None else f"Entry level: asks {asked}") if "ENTRY" in tags else ""
 
-    plain = "\n".join([f"Apply: {job.url}", "", f"{job.title}, {company}", *(f"{k}: {v}" for k, v in rows if v),
+    plain = "\n".join([f"Apply: {job.url}", "", *([entry, ""] if entry else []), f"{job.title}, {company}", *(f"{k}: {v}" for k, v in rows if v),
                        *(f"{k}: {', '.join(name for name, _ in v)}" for k, v in skills if v), ""]
                       + [f"{name}\n" + "\n".join(x for x in lines if x) + "\n" for name, lines in blocks if any(lines)]
                       + [f"{k}: {v}" for k, v in small if v] + [left_out])
@@ -248,6 +249,8 @@ def job_email(company, job, jd_html, flags, first_seen, fit=None, key=None, tags
     rich = (f"<div style='font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#202124;max-width:640px'>"
             f"<p style='margin:0 0 20px'><a href='{e(job.url)}' style='display:inline-block;background:#1a5fc4;color:#ffffff;padding:13px 32px;"
             f"border-radius:6px;text-decoration:none;font-size:18px;font-weight:bold'>Apply now</a></p>"
+            + (f"<p style='margin:0 0 16px;padding:10px 14px;background:#e6f4ea;border-left:4px solid #188038;color:#0d652d;"
+               f"font-weight:bold'>{e(entry)}</p>" if entry else "") +
             f"<h1 style='font-size:22px;line-height:1.3;margin:0 0 2px'>{e(job.title)}</h1><p style='margin:0 0 14px'>{e(company)}</p>"
             f"<table style='border-collapse:collapse;font-size:15px;line-height:1.45'>{table}</table>"
             f"{key_line if any(v for _, v in skills) else ''}{body}"

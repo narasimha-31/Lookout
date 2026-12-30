@@ -212,7 +212,8 @@ def check(company, f, before=None, model=None, save=None, deep=False):
             flags.append("possible repost")
         if not text:
             flags.append("no description on this board, check sponsorship on the posting")
-        tags = (["NO JD"] if not text else []) + (["CONTRACT"] if flt.contract(job.title, text) else []) + (
+        tags = (["ENTRY"] if flt.entry_level(job.title, text) else []) + (["ENERGY"] if flt.ENERGY.search(name) else []) + (
+            ["NO JD"] if not text else []) + (["CONTRACT"] if flt.contract(job.title, text) else []) + (
             ["SPONSOR-FRIENDLY"] if flt.sponsor_friendly(name, text) else []) + (
             ["H-1B"] if (company.get("h1b_new") or 0) >= 5 else [])
         if (company.get("h1b_new") or 0) >= 5:

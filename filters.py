@@ -827,5 +827,16 @@ def contract(title, text):
     return bool(CONTRACT_TITLE.search(title or "") or CONTRACT_TEXT.search(text or ""))
 
 
+ENTRY_TITLE = re.compile(r"\b(junior|jr|entry[- ]level|new grad|associate)\b|\b(analyst|engineer|scientist|specialist)\s+(i|1)\b", re.I)
+NOT_ENTRY = re.compile(r"\b(senior|sr|lead|principal|staff|manager|director|head|experienced|ii|iii|iv|2|3)\b", re.I)
+
+
+def entry_level(title, text):
+    if NOT_ENTRY.search(title):
+        return False
+    years = years_required(text)
+    return years <= 1 if years is not None else bool(ENTRY_TITLE.search(title))
+
+
 def fit_boost(company, location):
     return bool(re.search(r"\b(TX|Texas)\b", location or "") or ENERGY.search(company))

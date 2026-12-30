@@ -642,6 +642,13 @@ def test_h1b_sponsor_is_tagged_in_subject(world):
     assert world["sent"] == ["H-1B | 2 yrs | Data Analyst | Acme | Houston, TX | SQL, Python"]
 
 
+def test_entry_and_energy_tags_lead_the_subject(world):
+    world["jobs"] = [job(1)]
+    world["jd"] = {"1": "Requirements\n- 0-1 years with SQL and Python\n"}
+    main.check({**company(), "name": "Acme Energy"}, F)
+    assert world["sent"] == ["ENTRY | ENERGY | 0 yrs | Data Analyst | Acme Energy | Houston, TX | SQL, Python"]
+
+
 def test_title_from_the_posting_is_checked_again(world, monkeypatch):
     world["jobs"] = [job(1, "data analyst data raleigh nc")]
     def detail(c, j):
