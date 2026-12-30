@@ -100,7 +100,8 @@ def discover():
 
 
 # role phrases across the tracked areas; each run takes the next few with each site
-ROLE_QUERIES = ["data analyst", "business intelligence analyst", "data engineer", "analytics engineer", "business analyst",
+ROLE_QUERIES = ["data analyst", "junior data analyst", "entry level data analyst", "associate data analyst",
+                "business intelligence analyst", "data engineer", "analytics engineer", "business analyst",
                 "reporting analyst", "supply chain analyst", "demand planner", "procurement analyst", "inventory analyst",
                 "healthcare data analyst", "clinical data analyst", "healthcare business intelligence analyst", "population health analyst",
                 "renewable energy analyst", "solar data analyst", "energy data analyst", "utility data analyst", "power market analyst",
