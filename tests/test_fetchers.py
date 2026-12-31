@@ -386,6 +386,24 @@ def test_hibob(monkeypatch):
     assert fetchers.fetch_detail({"platform": "hibob"}, j) == "<p>SQL, 1 year</p><p>Build curves</p><p>About GX</p>"
 
 
+def test_teamtailor(monkeypatch):
+    calls = []
+    feed = """<rss><channel><item>
+      <title>Reporter, Power &amp; Gas</title>
+      <description>&lt;p&gt;SQL a plus&lt;/p&gt;</description>
+      <link>https://careers.argusmedia.com/jobs/8733830-reporter-power</link>
+      <tt:locations><tt:location><tt:city>Houston</tt:city><tt:country>United States</tt:country></tt:location>
+      <tt:location><tt:city>New York</tt:city><tt:country>United States</tt:country></tt:location></tt:locations>
+    </item></channel></rss>"""
+    monkeypatch.setattr(fetchers, "http", fake_http({"/jobs.rss": Resp(text=feed)}, calls))
+    j = fetchers.fetch_list({"platform": "teamtailor", "board": "careers.argusmedia.com"})[0]
+    assert (j.id, j.title) == ("8733830", "Reporter, Power & Gas")
+    assert j.location == "Houston, United States; New York, United States"
+    assert j.url == "https://careers.argusmedia.com/jobs/8733830-reporter-power"
+    assert calls[0][1] == "https://careers.argusmedia.com/jobs.rss"
+    assert fetchers.fetch_detail({"platform": "teamtailor"}, j) == "<p>SQL a plus</p>"
+
+
 def test_rippling(monkeypatch):
     calls = []
     page = '<a href="/job/1063983/project-finance-analyst" aria-label="Link to job discription for Project Finance &amp; Analyst">'
