@@ -374,6 +374,18 @@ def test_icims(monkeypatch):
     assert len(calls) == 2
 
 
+def test_hibob(monkeypatch):
+    calls = []
+    post = {"id": "db3c", "title": "Data Analyst", "site": "GX Houston", "country": "United States",
+            "description": "<p>About GX</p>", "requirements": "<p>SQL, 1 year</p>", "responsibilities": "<p>Build curves</p>", "benefits": None}
+    monkeypatch.setattr(fetchers, "http", fake_http({"/api/job-ad": Resp({"jobAdDetails": [post]})}, calls))
+    j = fetchers.fetch_list({"platform": "hibob", "board": "generalindex"})[0]
+    assert (j.id, j.title, j.location) == ("db3c", "Data Analyst", "GX Houston, United States")
+    assert j.url == "https://generalindex.careers.hibob.com/jobs/db3c"
+    assert calls[0][2]["headers"]["companyidentifier"] == "generalindex"
+    assert fetchers.fetch_detail({"platform": "hibob"}, j) == "<p>SQL, 1 year</p><p>Build curves</p><p>About GX</p>"
+
+
 def test_rippling(monkeypatch):
     calls = []
     page = '<a href="/job/1063983/project-finance-analyst" aria-label="Link to job discription for Project Finance &amp; Analyst">'
