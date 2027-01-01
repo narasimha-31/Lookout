@@ -311,6 +311,16 @@ def test_offshore_firms_never_followed():
         assert not offshore(n), n
 
 
+def test_gis_entry_level_only():
+    from filters import gis_senior, max_years
+    for t in ("Senior GIS Analyst", "Sr. GIS Specialist", "GIS Analyst III", "Lead GIS Technician", "Advanced GIS Analyst", "GIS Manager"):
+        assert gis_senior(t), t
+    for t in ("GIS Analyst", "Jr. GIS Analyst", "GIS Technician II", "Senior Logistics Analyst", "Senior Data Analyst"):
+        assert not gis_senior(t), t
+    assert max_years("GIS Analyst") == 2
+    assert max_years("Logistics Analyst") == 3
+
+
 def test_google_senior_levels_skipped():
     from filters import google_senior
     assert google_senior("Google", "Senior Financial Analyst, Technical Infrastructure, Supply Chain")

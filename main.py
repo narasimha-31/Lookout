@@ -94,6 +94,7 @@ def _why(company, job, text, years, f):
         lambda: (flt.dealbreakers(text, f) or [None])[0],
         lambda: flt.student_only(job.title, text) and "internship needs enrollment",
         lambda: flt.google_senior(name, job.title) and "google senior level",
+        lambda: flt.gis_senior(job.title) and "senior gis",
         # with no location listed the title can name the place, "Frankfurt, Germany Working Student"
         lambda: not flt.location_ok(job.location, f) and "location",
         lambda: flt.abroad(job.location, text if job.location else f"{job.title}\n{text}", f) and "outside the us",

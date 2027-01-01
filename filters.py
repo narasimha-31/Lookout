@@ -97,8 +97,16 @@ def _roles(title, f):
 DATA_ENGINEER = re.compile(r"\b(data|analytics|etl|databases?|cloud|snowflake|databricks|big data|warehouse|bi|business intelligence)\b.*\bengineers?\b", re.I)
 
 
+GIS = re.compile(r"\bgis\b", re.I)
+
+
 def max_years(title):
-    return 3
+    return 2 if GIS.search(title) else 3
+
+
+def gis_senior(title):
+    return bool(GIS.search(title) and (re.search(r"\b(senior|sr|staff|lead|principal|advanced|supervisor|manager|director|head)\b", title, re.I)
+                                       or re.search(r"\b(III|IV|V|VI)\b", title)))
 
 
 def title_ok(title, f):
