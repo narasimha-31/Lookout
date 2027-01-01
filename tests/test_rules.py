@@ -210,8 +210,10 @@ def test_health_data_jobs_pass_unless_they_need_epic():
 def test_every_role_gets_three_years():
     assert flt.max_years("Data Engineer II") == flt.max_years("Azure Cloud Engineer") == 3
     assert flt.max_years("Data Analyst") == flt.max_years("BI Developer") == 3
-    assert flt.jd_drop("Sr. Data Engineer", "", "Great team, SQL daily") == "senior data engineer, no years given"
-    assert flt.jd_drop("Sr. Data Engineer", "", "Requirements\n- 3 years of experience with SQL\n") is None
+    for t in ("Senior Data Engineer - AWS - REMOTE", "Sr. Data Engineer", "Data Engineer, Senior", "Senior Analytics Engineer"):
+        assert flt.senior_data_engineer(t), t
+    for t in ("Data Engineer", "Data Engineer II", "Mid – Senior Data Engineer", "Senior Data Analyst", "Senior BI Developer"):
+        assert not flt.senior_data_engineer(t), t
     assert flt.jd_drop("Data Engineer", "", "Great team, SQL daily") is None
 
 

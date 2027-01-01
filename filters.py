@@ -97,6 +97,11 @@ def _roles(title, f):
 DATA_ENGINEER = re.compile(r"\b(data|analytics|etl|databases?|cloud|snowflake|databricks|big data|warehouse|bi|business intelligence)\b.*\bengineers?\b", re.I)
 
 
+def senior_data_engineer(title):
+    return bool(DATA_ENGINEER.search(title) and re.search(r"\b(senior|sr)\b", title, re.I)
+                and not re.search(r"\b(mid|junior|jr)\b", title, re.I))
+
+
 GIS = re.compile(r"\bgis\b", re.I)
 
 
@@ -776,8 +781,6 @@ FUNCTION_TOOLS = re.compile(r"(?i:google analytics|adobe analytics|procore(?! te
 def jd_drop(title, location, text):
     """Why the description rules this job out, or None. Only for jobs with a description."""
     lines = [x for line in _required_lines(text) for x in _sentences(line) if not SOFT.search(x)]
-    if DATA_ENGINEER.search(title) and re.search(r"\b(senior|sr)\b", title, re.I) and years_required(text) is None:
-        return "senior data engineer, no years given"
     epic = next((x for line in _required_lines(text) for x in _sentences(line) if EPIC_EXP.search(x) and not SOFT.search(x)), None)
     if epic:
         return f"epic experience: {epic[:120]}"
