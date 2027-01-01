@@ -848,6 +848,29 @@ def test_rmk_search_newest_first(monkeypatch):
     assert calls[0][2]["params"]["sortColumn"] == "referencedate"
 
 
+@pytest.mark.parametrize("raw, place", [
+    ("Newark, NJ, US, 07101", "Newark, NJ"), ("Tempe, AZ, US", "Tempe, AZ"), ("Houston", "Houston"),
+    ("Austin, TX, USA", "Austin, TX, USA"), ("Austin, TX", "Austin, TX"), ("Austin, TX, 78701-1234", "Austin, TX, 78701-1234"),
+    ("Pickering, ON, CA, L1W 1Z8", "Pickering, ON (CA)"),
+    ("Wilmington, DE, US, 19801", "Wilmington, DE"), ("Wilmington, DE, 19801", "Wilmington, DE, 19801"),
+    ("Mccomb, Mississippi, United States", "Mccomb, Mississippi, United States"),
+    ("Düsseldorf, DE, 40221", "Düsseldorf (DE)"), ("Birmingham, GB, B37 7YE", "Birmingham (GB)"), ("Malmö, SE, 211 24", "Malmö (SE)")])
+def test_rmk_place(raw, place):
+    assert fetchers._rmk_place(raw) == place
+
+
+def test_rmk_tiles(monkeypatch):
+    link = '<a class="jobTitle-link fontcolor2c" data-focus-tile=".job-id-1" href="/job/Newark-Data-Analyst-NJ-07101/1/">\n  Data &amp; Risk Analyst\n</a>'
+    tile = ('<li class="job-tile job-id-1 job-row-index-1" data-url="/job/Newark-Data-Analyst-NJ-07101/1/" data-row-index="1">' + link +
+            '<span id="job-1-desktop-section-location-label" aria-describedby="job-1-desktop-section-location-value"> Location </span>'
+            '<div id="job-1-desktop-section-location-value">Newark, NJ, US, 07101 </div>' + link + '</li>')
+    pages = iter([Resp(text=tile), Resp(text="")])
+    monkeypatch.setattr(fetchers, "http", fake_http({"/search/": lambda kw: next(pages)}, []))
+    jobs = fetchers.fetch_list({"platform": "rmk", "board": "jobs.pseg.com"})
+    assert [(j.url, j.title, j.location) for j in jobs] == [
+        ("https://jobs.pseg.com/job/Newark-Data-Analyst-NJ-07101/1/", "Data & Risk Analyst", "Newark, NJ")]
+
+
 def test_apply_link_reads_rippling_and_plain_pages(monkeypatch):
     page = ('<script type="application/ld+json">{"@type": "JobPosting", "title": "Data Analyst",'
             ' "description": "<p>Build Tableau reports</p>"}</script>')

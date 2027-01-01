@@ -638,21 +638,35 @@ def _sitemap_list(c):
     return jobs
 
 
+STATE_CODES = set("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY".split())
+
+
+def _rmk_place(raw):
+    raw, ours = re.subn(r",\s*US(,\s*[\d-]+)?$", "", raw)
+    m = re.search(r",\s*([A-Z]{2})(?:,\s*((?=[^,]*\d)[A-Z\d][A-Z\d -]{2,9}))?$", raw)
+    if ours or not m:
+        return raw
+    code, zipcode = m.groups()
+    # german postcodes are five digits too, delaware ones start with 19
+    abroad = code not in STATE_CODES or (zipcode and (not re.match(r"\d{5}", zipcode) or (code == "DE" and zipcode[:2] != "19")))
+    return f"{raw[:m.start()]} ({code})" if abroad else raw
+
+
 def _rmk_list(c):
     # successfactors sites whose robots block the rss feed; the search page sorts newest first
     jobs, row = {}, 0
     while len(jobs) < _cap(c):
         page = http("GET", f"https://{c['board']}/search/", headers={"Accept": "text/html"},
                     params={"q": "", "sortColumn": "referencedate", "sortDirection": "desc", "startrow": row}).text
-        rows = re.findall(r'<tr class="data-row">(.*?)</tr>', page, re.S)
+        rows = re.findall(r'<tr class="data-row">(.*?)</tr>', page, re.S) or re.findall(r'<li class="job-tile(.*?)</li>', page, re.S)
         before = len(jobs)
         for r in rows:
             link = re.search(r'href="(/job/[^"]+)"[^>]*class="jobTitle-link">([^<]*)', r) or re.search(
-                r'class="jobTitle-link" href="(/job/[^"]+)">([^<]*)', r)
+                r'class="jobTitle-link[^>]*href="(/job/[^"]+)">([^<]*)', r)
             if not link:
                 continue
-            where = re.search(r'class="jobLocation">\s*([^<]*?)\s*<', r)
-            where = re.sub(r",\s*US(,\s*[\d-]+)?$", "", html.unescape(where[1])) if where else ""
+            where = re.search(r'(?:class="jobLocation"|id="[^"]*section-location-value"[^>]*)>\s*([^<]*?)\s*<', r)
+            where = _rmk_place(html.unescape(where[1])) if where else ""
             url = f"https://{c['board']}{link[1]}"
             jobs.setdefault(url, Job(url, html.unescape(link[2]).strip(), where, url))
         if len(jobs) == before:
