@@ -621,7 +621,8 @@ FINANCE_EMPLOYER = re.compile(
     r"|mercer|oliver wyman|guy carpenter|preqin|aperio)\b", re.I)
 FINANCE_TITLE = re.compile(
     r"\b(quant|quantitative|risk|fraud|aml|kyc|credit|loans?|lending|underwriting|underwriter|actuarial|actuary|treasury|fp&a"
-    r"|accounting|accountant|audit|auditor|insurance|reinsurance|compliance|regulatory reporting|financial reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing)\b",
+    r"|accounting|accountant|audit|auditor|insurance|reinsurance|compliance|regulatory reporting|financial reporting|wealth|portfolio|investments?|chargebacks?|deal desk|pricing"
+    r"|lenders?|mortgages?|borrowers?|foreclosures?|escrow|debt|banking|securities|derivatives|fixed income|index management|ratings? analyst)\b",
     re.I)
 ASK_HEAD = re.compile(r"(required|basic|minimum|must[- ]haves?|qualifications|requirements|what you('ll)? (bring|need|have)"
                       r"|who you are|about you|your (experience|background|skills)|skills|education|experience)\b", re.I)
@@ -708,7 +709,7 @@ def employer_title_drop(company, title):
         return f"medical title: {m[0]}"
     # risk and pricing are energy trading work too
     m = next((x for x in FINANCE_TITLE.finditer(title) if not (
-        re.fullmatch(r"(?i)risk|pricing", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))
+        re.fullmatch(r"(?i)risk|pricing|derivatives", x[0]) and (ENERGY.search(company) or ENERGY.search(title)))
         and not (FIN_WORDS.fullmatch(x[0]) and finance_open(title))), None)
     if m:
         return f"finance title: {m[0]}"

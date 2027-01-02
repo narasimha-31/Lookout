@@ -141,7 +141,9 @@ def test_medical_jobs():
 def test_finance_titles():
     for t, w in [("Quant Analytics Senior Associate", "Quant"), ("Credit Risk Data Analyst", "Credit"), ("Fraud Intelligence Analyst", "Fraud"),
                  ("AML/KYC Analyst", "AML"), ("Pricing Analyst", "Pricing"), ("Deal Desk Analyst", "Deal Desk"),
-                 ("Regulatory Reporting Analyst", "Regulatory Reporting"), ("Portfolio Solutions Associate", "Portfolio")]:
+                 ("Regulatory Reporting Analyst", "Regulatory Reporting"), ("Portfolio Solutions Associate", "Portfolio"),
+                 ("Loan Data Analyst", "Loan"), ("Mortgage Operations Analyst", "Mortgage"), ("OTC Derivatives Analyst", "Derivatives"),
+                 ("Analyst, Index Management", "Index Management"), ("Data Analyst - Commercial Banking", "Banking")]:
         assert flt.employer_title_drop("Acme", t) == f"finance title: {w}", t
     assert flt.employer_title_drop("Acme", "Data Analyst") is None
     assert flt.employer_title_drop("Acme", "Business Intelligence Analyst") is None
@@ -163,6 +165,7 @@ def test_energy_keeps_risk_and_pricing():
     assert flt.employer_title_drop("NRG Energy", "Risk Analyst") is None
     assert flt.employer_title_drop("Acme", "Power Pricing Analyst") is None
     assert flt.employer_title_drop("Vistra Energy", "Energy Risk Analyst") is None
+    assert flt.employer_title_drop("Vistra Energy", "Derivatives Analyst") is None
     assert flt.employer_title_drop("NRG Energy", "Credit Analyst") == "finance title: Credit"
     assert flt.employer_title_drop("Acme", "Pricing Analyst") == "finance title: Pricing"
 
